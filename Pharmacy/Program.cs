@@ -32,7 +32,7 @@ namespace Pharmacy
                         break;
 
                     case "2":
-                        Console.WriteLine("soon..");
+                        ShowPriceTabulation();
                         Pause();
                         break;
 
@@ -79,6 +79,24 @@ namespace Pharmacy
             Console.WriteLine();
             Console.WriteLine("Підсумкова величина теми: ліки, у яких термін придатності спливає за 30 днів.");
         }
+        static void ShowPriceTabulation()
+        {
+            Console.WriteLine("=== Табулювання вартості за кількістю упаковок ===");
+            Console.WriteLine("Базова ціна 1 упаковки: 120.00 грн.");
+            Console.WriteLine();
 
+            double from = 1.0;
+            double to = 8.0;
+            double step = 0.5;
+            double unitPrice = 120.0;
+
+            Console.WriteLine($"{"Кількість",10} {"Ціна од., грн",16} {"Сума, грн",14}");
+            Console.WriteLine("------------------------------------------");
+            for (double qty = from; qty <= to + 1e-9; qty += step)
+            {
+                double total = qty * unitPrice;
+                Console.WriteLine($"{qty,10:F2} {unitPrice,16:F2} {total,14:F2}");
+            }
+        }
     }
 }

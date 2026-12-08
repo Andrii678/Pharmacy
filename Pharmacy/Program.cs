@@ -37,7 +37,7 @@ namespace Pharmacy
                         break;
 
                     case "3":
-                        Console.WriteLine("soon..");
+                        ShowSalesTable();
                         Pause();
                         break;
 
@@ -53,6 +53,7 @@ namespace Pharmacy
                 }
             }
         }
+
         static void Pause()
         {
             Console.WriteLine();
@@ -60,6 +61,7 @@ namespace Pharmacy
             Console.ReadKey(true);
             Console.Clear();
         }
+
         static void ShowHelp()
         {
             Console.WriteLine("=== Довідка: Варіант 10 — Аптека ===");
@@ -79,6 +81,7 @@ namespace Pharmacy
             Console.WriteLine();
             Console.WriteLine("Підсумкова величина теми: ліки, у яких термін придатності спливає за 30 днів.");
         }
+
         static void ShowPriceTabulation()
         {
             Console.WriteLine("=== Табулювання вартості за кількістю упаковок ===");
@@ -92,11 +95,74 @@ namespace Pharmacy
 
             Console.WriteLine($"{"Кількість",10} {"Ціна од., грн",16} {"Сума, грн",14}");
             Console.WriteLine("------------------------------------------");
+
             for (double qty = from; qty <= to + 1e-9; qty += step)
             {
                 double total = qty * unitPrice;
                 Console.WriteLine($"{qty,10:F2} {unitPrice,16:F2} {total,14:F2}");
             }
+        }
+
+        static void ShowSalesTable()
+        {
+            Console.WriteLine("=== Таблиця продажів/видач===");
+            Console.Write("Введіть кількість рядків: ");
+            string rowsInput = Console.ReadLine() ?? string.Empty;
+
+            if (!int.TryParse(rowsInput, out int rows) || rows <= 0)
+            {
+                Console.WriteLine("Помилка: кількість рядків має бути додатним цілим числом.");
+                return;
+            }
+
+            Console.Write("Введіть кількість стовпців: ");
+            string colsInput = Console.ReadLine() ?? string.Empty;
+
+            if (!int.TryParse(colsInput, out int cols) || cols <= 0)
+            {
+                Console.WriteLine("Помилка: кількість стовпців має бути додатним цілим числом.");
+                return;
+            }
+
+            Console.WriteLine();
+
+            int[] colTotals = new int[cols];
+            int grandTotal = 0;
+
+            Console.Write($"{"Рядок",10}");
+            for (int col = 1; col <= cols; col++)
+            {
+                Console.Write($"{$"Зміна {col}",10}");
+            }
+            Console.WriteLine($"{"Разом",10}");
+
+            int lineWidth = 10 * (cols + 2);
+            Console.WriteLine(new string('-', lineWidth));
+
+            for (int row = 1; row <= rows; row++)
+            {
+                int rowTotal = 0;
+                Console.Write($"{$"День {row}",10}");
+
+                for (int col = 1; col <= cols; col++)
+                {
+                    int value = row * 5 + col * 3;
+                    rowTotal += value;
+                    colTotals[col - 1] += value;
+                    Console.Write($"{value,10}");
+                }
+
+                grandTotal += rowTotal;
+                Console.WriteLine($"{rowTotal,10}");
+            }
+
+            Console.WriteLine(new string('-', lineWidth));
+            Console.Write($"{"Разом",10}");
+            for (int c = 0; c < cols; c++)
+            {
+                Console.Write($"{colTotals[c],10}");
+            }
+            Console.WriteLine($"{grandTotal,10}");
         }
     }
 }

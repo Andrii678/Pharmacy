@@ -28,17 +28,17 @@ namespace Pharmacy
                 switch (choice)
                 {
                     case "1":
-                        ShowHelp();
+                        ShowAbout();
                         Pause();
                         break;
 
                     case "2":
-                        ShowPriceTabulation();
+                        RunPriceTabulation();
                         Pause();
                         break;
 
                     case "3":
-                        ShowSalesTable();
+                        RunSalesTable();
                         Pause();
                         break;
 
@@ -63,7 +63,7 @@ namespace Pharmacy
             Console.Clear();
         }
 
-        static void ShowHelp()
+        static void ShowAbout()
         {
             Console.WriteLine("=== Довідка: Варіант 10 — Аптека ===");
             Console.WriteLine("Головна сутність: Лікарський засіб");
@@ -135,16 +135,38 @@ namespace Pharmacy
             }
         }
 
-        static void ShowPriceTabulation()
+        static void RunPriceTabulation()
         {
             Console.WriteLine("=== Табулювання вартості за кількістю упаковок ===");
-            Console.WriteLine("Базова ціна 1 упаковки: 120.00 грн.");
+            double unitPrice = 120.0;
+            Console.WriteLine($"Базова ціна 1 упаковки: {unitPrice:F2} грн.");
             Console.WriteLine();
 
-            double from = 1.0;
-            double to = 8.0;
-            double step = 0.5;
-            double unitPrice = 120.0;
+            double from = ReadDouble("Введіть початкову кількість упаковок: ", 0.0, 100000.0);
+            double to = ReadDouble("Введіть кінцеву кількість упаковок: ", from, 100000.0);
+            double step = ReadDouble("Введіть крок зміни кількості: ", 0.01, 10000.0);
+
+            Console.WriteLine();
+            PrintPriceTabulation(from, to, step, unitPrice);
+
+            int sampleQty = ReadInt("Введіть цілу кількість упаковок для прикладу розрахунку партії: ", 1, 100000);
+            double batchCost = CalculateBatchCost(sampleQty, unitPrice);
+            Console.WriteLine($"Вартість партії ({sampleQty} шт. по {unitPrice:F2} грн): {batchCost:F2} грн.");
+        }
+
+        static void PrintPriceTabulation(double from, double to, double step, double unitPrice)
+        {
+            if (step <= 0)
+            {
+                Console.WriteLine("Помилка: крок має бути додатним числом.");
+                return;
+            }
+
+            if (from > to)
+            {
+                Console.WriteLine("Помилка: початкове значення не може перевищувати кінцеве.");
+                return;
+            }
 
             Console.WriteLine($"{"Кількість",10} {"Ціна од., грн",16} {"Сума, грн",14}");
             Console.WriteLine("------------------------------------------");
@@ -156,28 +178,23 @@ namespace Pharmacy
             }
         }
 
-        static void ShowSalesTable()
+        static void RunSalesTable()
         {
-            Console.WriteLine("=== Таблиця продажів/видач===");
-            Console.Write("Введіть кількість рядків: ");
-            string rowsInput = Console.ReadLine() ?? string.Empty;
-
-            if (!int.TryParse(rowsInput, out int rows) || rows <= 0)
-            {
-                Console.WriteLine("Помилка: кількість рядків має бути додатним цілим числом.");
-                return;
-            }
-
-            Console.Write("Введіть кількість стовпців: ");
-            string colsInput = Console.ReadLine() ?? string.Empty;
-
-            if (!int.TryParse(colsInput, out int cols) || cols <= 0)
-            {
-                Console.WriteLine("Помилка: кількість стовпців має бути додатним цілим числом.");
-                return;
-            }
+            Console.WriteLine("=== Таблиця продажів/видач ===");
+            int rows = ReadInt("Введіть кількість рядків: ", 1, 100);
+            int cols = ReadInt("Введіть кількість стовпців: ", 1, 20);
 
             Console.WriteLine();
+            PrintSalesTable(rows, cols);
+        }
+
+        static void PrintSalesTable(int rows, int cols)
+        {
+            if (rows <= 0 || cols <= 0)
+            {
+                Console.WriteLine("Помилка: кількість рядків і стовпців має бути додатною.");
+                return;
+            }
 
             int[] colTotals = new int[cols];
             int grandTotal = 0;

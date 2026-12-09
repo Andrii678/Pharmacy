@@ -15,13 +15,7 @@ namespace Pharmacy
 
             while (running)
             {
-                Console.WriteLine("=== Аптека ===");
-                Console.WriteLine("1 — довідка про тему та сутність");
-                Console.WriteLine("2 — табулювання вартості за кількістю/обсягом");
-                Console.WriteLine("3 — таблиця продажів/видач");
-                Console.WriteLine("0 — вихід");
-                Console.Write("Ваш вибір: ");
-
+                ShowMenu();
                 string choice = Console.ReadLine() ?? string.Empty;
                 Console.WriteLine();
 
@@ -53,6 +47,16 @@ namespace Pharmacy
                         break;
                 }
             }
+        }
+
+        static void ShowMenu()
+        {
+            Console.WriteLine("=== Аптека ===");
+            Console.WriteLine("1 — довідка про тему та сутність");
+            Console.WriteLine("2 — табулювання вартості за кількістю/обсягом");
+            Console.WriteLine("3 — таблиця продажів/видач");
+            Console.WriteLine("0 — вихід");
+            Console.Write("Ваш вибір: ");
         }
 
         static void Pause()

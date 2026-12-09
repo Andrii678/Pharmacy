@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Globalization;
 using System.Text;
 
 namespace Pharmacy
@@ -69,17 +70,69 @@ namespace Pharmacy
             Console.WriteLine("Довідник: Форма випуску (код, назва, чи активний)");
             Console.WriteLine("Додаткова сутність наскрізного проєкту: Користувач");
             Console.WriteLine();
-            Console.WriteLine("Поля головної сутності «Лікарський засіб» (8 полів):");
+            Console.WriteLine("Поля головної сутності «Лікарський засіб»:");
             Console.WriteLine("  1. код                  — int");
             Console.WriteLine("  2. назва                — string");
             Console.WriteLine("  3. виробник             — string");
-            Console.WriteLine("  4. код форми випуску    — int (посилання на довідник)");
+            Console.WriteLine("  4. код форми випуску    — int");
             Console.WriteLine("  5. кількість            — int");
             Console.WriteLine("  6. ціна                 — double");
             Console.WriteLine("  7. термін придатності    — int");
             Console.WriteLine("  8. чи за рецептом       — bool");
             Console.WriteLine();
             Console.WriteLine("Підсумкова величина теми: ліки, у яких термін придатності спливає за 30 днів.");
+        }
+
+        static double CalculateBatchCost(int quantity, double unitPrice)
+        {
+            return quantity * unitPrice;
+        }
+
+        static int ReadInt(string prompt, int min, int max)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+                string input = (Console.ReadLine() ?? string.Empty).Trim();
+
+                if (!int.TryParse(input, NumberStyles.Integer, CultureInfo.CurrentCulture, out int value))
+                {
+                    Console.WriteLine("Помилка: введіть коректне ціле число.");
+                    continue;
+                }
+
+                if (value < min || value > max)
+                {
+                    Console.WriteLine($"Помилка: значення має бути в межах від {min} до {max}.");
+                    continue;
+                }
+
+                return value;
+            }
+        }
+
+        static double ReadDouble(string prompt, double min, double max)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+                string input = (Console.ReadLine() ?? string.Empty).Trim().Replace(',', '.');
+
+                if (!double.TryParse(input, NumberStyles.Float, CultureInfo.InvariantCulture, out double value) ||
+                    double.IsNaN(value) || double.IsInfinity(value))
+                {
+                    Console.WriteLine("Помилка: введіть коректне дійсне число.");
+                    continue;
+                }
+
+                if (value < min || value > max)
+                {
+                    Console.WriteLine($"Помилка: значення має бути в межах від {min} до {max}.");
+                    continue;
+                }
+
+                return value;
+            }
         }
 
         static void ShowPriceTabulation()

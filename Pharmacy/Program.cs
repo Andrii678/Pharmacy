@@ -9,11 +9,23 @@ namespace Pharmacy
         static void Main(string[] args)
         {
             Console.OutputEncoding = Encoding.UTF8;
-            Console.InputEncoding = Encoding.UTF8;
+            //  Console.InputEncoding = Encoding.UTF8;
 
             const int Capacity = 100;
             double[] values = new double[Capacity];
             int count = 0;
+
+            int[] medIds = new int[Capacity];
+            string[] medNames = new string[Capacity];
+            string[] medManufacturers = new string[Capacity];
+            int[] medFormIds = new int[Capacity];
+            int[] medQuantities = new int[Capacity];
+            double[] medPrices = new double[Capacity];
+            int[] medShelfLifeDays = new int[Capacity];
+            bool[] medIsPrescription = new bool[Capacity];
+
+            int medCount = 0;
+            int medNextId = 1;
 
             bool running = true;
 
@@ -60,6 +72,20 @@ namespace Pharmacy
                         Pause();
                         break;
 
+                    case "8":
+                        Console.WriteLine("soon...");
+                        Pause();
+                        break;
+
+                    case "9":
+                        AddMedicineFlow(
+                            medIds, medNames, medManufacturers, medFormIds,
+                            medQuantities, medPrices, medShelfLifeDays, medIsPrescription,
+                            ref medCount, ref medNextId, Capacity
+                        );
+                        Pause();
+                        break;
+
                     case "0":
                         running = false;
                         Console.WriteLine("Роботу завершено. До побачення!");
@@ -82,7 +108,9 @@ namespace Pharmacy
             Console.WriteLine("4 — додати значення в масив");
             Console.WriteLine("5 — показати всі значення таблицею");
             Console.WriteLine("6 — видалити значення за номером");
-            Console.WriteLine("7 — показати статистику (максимум, сума, середнє)");
+            Console.WriteLine("7 — показати статистику");
+            Console.WriteLine("8 — показати всі лікарські засоби таблицею");
+            Console.WriteLine("9 — додати лікарський засіб");
             Console.WriteLine("0 — вихід");
             Console.Write("Ваш вибір: ");
         }
@@ -114,6 +142,87 @@ namespace Pharmacy
             Console.WriteLine();
             Console.WriteLine("Підсумкова величина теми: ліки, у яких термін придатності спливає за 30 днів.");
         }
+
+        static void AddMedicineFlow(
+            int[] ids,
+            string[] names,
+            string[] manufacturers,
+            int[] formIds,
+            int[] quantities,
+            double[] prices,
+            int[] shelfLifeDays,
+            bool[] isPrescription,
+            ref int count,
+            ref int nextId,
+            int capacity)
+        {
+            if (count >= capacity)
+            {
+                Console.WriteLine("Сховище заповнене (досягнуто Capacity). Новий запис додати неможливо.");
+                return;
+            }
+
+            string name = ReadNonEmptyText("Введіть назву препарату: ", 2);
+            string manufacturer = ReadNonEmptyText("Введіть виробника: ", 2);
+            int formId = ReadInt("Введіть код форми випуску (1–50): ", 1, 50);
+            int quantity = ReadInt("Введіть кількість на складі: ", 0, 100000);
+            double price = ReadDouble("Введіть ціну (грн): ", 0.0, 1000000.0);
+            int shelfLife = ReadInt("Введіть термін придатності (днів): ", 0, 3650);
+            bool prescription = ReadBool("Чи за рецептом (так/ні): ");
+
+            ids[count] = nextId;
+            names[count] = name;
+            manufacturers[count] = manufacturer;
+            formIds[count] = formId;
+            quantities[count] = quantity;
+            prices[count] = price;
+            shelfLifeDays[count] = shelfLife;
+            isPrescription[count] = prescription;
+
+            count++;
+            nextId++;
+
+            Console.WriteLine($"Додано лікарський засіб №{ids[count - 1]}. Усього записів: {count}.");
+        }
+
+        static string ReadNonEmptyText(string prompt, int minLength)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+                string input = (Console.ReadLine() ?? string.Empty).Trim();
+
+                if (input.Length < minLength)
+                {
+                    Console.WriteLine($"Помилка: введіть текст довжиною не менше {minLength} символів.");
+                    continue;
+                }
+
+                return input;
+            }
+        }
+
+        static bool ReadBool(string prompt)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+                string input = (Console.ReadLine() ?? string.Empty).Trim().ToLowerInvariant();
+
+                if (input == "так")
+                {
+                    return true;
+                }
+
+                if (input == "ні")
+                {
+                    return false;
+                }
+
+                Console.WriteLine("Помилка: введіть «так» або «ні».");
+            }
+        }
+
         static void AddItemFlow(double[] values, ref int count, int capacity)
         {
             if (count >= capacity)
@@ -122,7 +231,7 @@ namespace Pharmacy
                 return;
             }
 
-            double newValue = ReadDouble("Введіть значення (наприклад, ціну препарату в грн): ", 0.0, 1000000.0);
+            double newValue = ReadDouble("Введіть значення: ", 0.0, 1000000.0);
             bool added = AddValue(values, ref count, newValue, capacity);
 
             if (added)
@@ -130,6 +239,7 @@ namespace Pharmacy
                 Console.WriteLine($"Додано позицію №{count}. Поточна кількість елементів: {count}.");
             }
         }
+
         static bool AddValue(double[] values, ref int count, double newValue, int capacity)
         {
             if (values == null || count < 0 || count >= capacity || values.Length < capacity)
@@ -142,6 +252,7 @@ namespace Pharmacy
             count++;
             return true;
         }
+
         static void PrintValuesTable(double[] values, int count)
         {
             Console.WriteLine("=== Список значень ===");
@@ -160,6 +271,7 @@ namespace Pharmacy
             Console.WriteLine("---------------------");
             Console.WriteLine($"Усього елементів: {count}");
         }
+
         static void RemoveItemFlow(double[] values, ref int count)
         {
             if (count <= 0)
@@ -178,6 +290,7 @@ namespace Pharmacy
                 Console.WriteLine($"Елемент №{number} видалено. Залишилось елементів: {count}.");
             }
         }
+
         static bool RemoveAt(double[] values, ref int count, int index)
         {
             if (values == null || count <= 0 || index < 0 || index >= count)
@@ -195,6 +308,7 @@ namespace Pharmacy
             count--;
             return true;
         }
+
         static void FindMaxValue(double[] values, int count, out double maxValue, out int maxNumber)
         {
             if (values == null || count <= 0)
@@ -216,6 +330,7 @@ namespace Pharmacy
                 }
             }
         }
+
         static void CalculateStats(double[] values, int count, out double sum, out double average)
         {
             sum = 0;

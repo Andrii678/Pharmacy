@@ -90,6 +90,15 @@ namespace Pharmacy
                         Pause();
                         break;
 
+                    case "10":
+                        SeedMedicines(
+                            medIds, medNames, medManufacturers, medFormIds,
+                            medQuantities, medPrices, medShelfLifeDays, medIsPrescription,
+                            ref medCount, ref medNextId, Capacity
+                        );
+                        Pause();
+                        break;
+
                     case "0":
                         running = false;
                         Console.WriteLine("Роботу завершено. До побачення!");
@@ -115,6 +124,7 @@ namespace Pharmacy
             Console.WriteLine("7 — показати статистику");
             Console.WriteLine("8 — показати всі лікарські засоби таблицею");
             Console.WriteLine("9 — додати лікарський засіб");
+            Console.WriteLine("10 — заповнити лікарські засоби тестовими даними");
             Console.WriteLine("0 — вихід");
             Console.Write("Ваш вибір: ");
         }
@@ -242,6 +252,53 @@ namespace Pharmacy
             }
 
             return result;
+        }
+
+        static void SeedMedicines(
+            int[] ids,
+            string[] names,
+            string[] manufacturers,
+            int[] formIds,
+            int[] quantities,
+            double[] prices,
+            int[] shelfLifeDays,
+            bool[] isPrescription,
+            ref int count,
+            ref int nextId,
+            int capacity)
+        {
+            string[] sampleNames = { "Парацетамол", "Ібупрофен", "Но-шпа", "Активоване вугілля", "Амоксицилін", "Корвалол" };
+            string[] sampleManufacturers = { "Дарниця", "Фармак", "Sanofi", "Лубнифарм", "Артеріум", "Фармак" };
+            int[] sampleFormIds = { 1, 1, 1, 2, 3, 4 };
+            int[] sampleQuantities = { 50, 35, 20, 120, 15, 40 };
+            double[] samplePrices = { 45.50, 92.00, 148.30, 24.00, 185.00, 63.40 };
+            int[] sampleShelfLife = { 18, 180, 365, 730, 12, 25 };
+            bool[] sampleRx = { false, false, false, false, true, false };
+
+            int added = 0;
+            for (int i = 0; i < sampleNames.Length; i++)
+            {
+                if (count >= capacity)
+                {
+                    Console.WriteLine("Сховище досягло максимальної місткості (Capacity).");
+                    break;
+                }
+
+                ids[count] = nextId;
+                names[count] = sampleNames[i];
+                manufacturers[count] = sampleManufacturers[i];
+                formIds[count] = sampleFormIds[i];
+                quantities[count] = sampleQuantities[i];
+                prices[count] = samplePrices[i];
+                shelfLifeDays[count] = sampleShelfLife[i];
+                isPrescription[count] = sampleRx[i];
+
+                count++;
+                nextId++;
+                added++;
+            }
+
+            Console.WriteLine($"Додано тестових записів: {added}. Усього записів: {count}.");
         }
 
         static string ReadNonEmptyText(string prompt, int minLength)

@@ -73,7 +73,11 @@ namespace Pharmacy
                         break;
 
                     case "8":
-                        Console.WriteLine("soon...");
+                        PrintMedicinesTable(
+                            medIds, medNames, medManufacturers, medFormIds,
+                            medQuantities, medPrices, medShelfLifeDays, medIsPrescription,
+                            medCount
+                        );
                         Pause();
                         break;
 
@@ -183,6 +187,61 @@ namespace Pharmacy
             nextId++;
 
             Console.WriteLine($"Додано лікарський засіб №{ids[count - 1]}. Усього записів: {count}.");
+        }
+
+        static void PrintMedicinesTable(
+            int[] ids,
+            string[] names,
+            string[] manufacturers,
+            int[] formIds,
+            int[] quantities,
+            double[] prices,
+            int[] shelfLifeDays,
+            bool[] isPrescription,
+            int count)
+        {
+            Console.WriteLine("=== Реєстр лікарських засобів ===");
+            if (ids == null || count <= 0)
+            {
+                Console.WriteLine("Записів поки немає.");
+                return;
+            }
+
+            Console.WriteLine(
+                $"{"Код",4} {"Назва",-22} {"Виробник",-16} {"Форма",6} {"К-сть",6} {"Ціна",9} {"Термін(дн)",11} {"Рецепт",7}"
+            );
+            Console.WriteLine(new string('-', 87));
+
+            for (int i = 0; i < count; i++)
+            {
+                string rxText = isPrescription[i] ? "так" : "ні";
+                Console.WriteLine(
+                    $"{ids[i],4} {names[i],-22} {manufacturers[i],-16} {formIds[i],6} {quantities[i],6} {prices[i],9:F2} {shelfLifeDays[i],11} {rxText,7}"
+                );
+            }
+
+            Console.WriteLine(new string('-', 87));
+            int expiringCount = CountExpiringWithinDays(shelfLifeDays, count, 30);
+            Console.WriteLine($"Записів: {count}. Ліків із терміном придатності до 30 днів: {expiringCount}.");
+        }
+
+        static int CountExpiringWithinDays(int[] shelfLifeDays, int count, int maxDays)
+        {
+            if (shelfLifeDays == null || count <= 0)
+            {
+                return 0;
+            }
+
+            int result = 0;
+            for (int i = 0; i < count; i++)
+            {
+                if (shelfLifeDays[i] <= maxDays)
+                {
+                    result++;
+                }
+            }
+
+            return result;
         }
 
         static string ReadNonEmptyText(string prompt, int minLength)

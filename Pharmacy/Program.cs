@@ -20,7 +20,7 @@ namespace Pharmacy
             while (running)
             {
                 ShowMenu();
-                string choice = Console.ReadLine() ?? string.Empty;
+                string choice = (Console.ReadLine() ?? string.Empty).Trim();
                 Console.WriteLine();
 
                 switch (choice)
@@ -37,6 +37,21 @@ namespace Pharmacy
 
                     case "3":
                         RunSalesTable();
+                        Pause();
+                        break;
+
+                    case "4":
+                        AddItemFlow(values, ref count, Capacity);
+                        Pause();
+                        break;
+
+                    case "5":
+                        PrintValuesTable(values, count);
+                        Pause();
+                        break;
+
+                    case "6":
+                        ShowStatisticsFlow(values, count);
                         Pause();
                         break;
 
@@ -59,6 +74,9 @@ namespace Pharmacy
             Console.WriteLine("1 — довідка про тему та сутність");
             Console.WriteLine("2 — табулювання вартості за кількістю/обсягом");
             Console.WriteLine("3 — таблиця продажів/видач");
+            Console.WriteLine("4 — додати значення в масив");
+            Console.WriteLine("5 — показати всі значення таблицею");
+            Console.WriteLine("6 — показати статистику (максимум, сума, середнє)");
             Console.WriteLine("0 — вихід");
             Console.Write("Ваш вибір: ");
         }
@@ -89,6 +107,105 @@ namespace Pharmacy
             Console.WriteLine("  8. чи за рецептом       — bool");
             Console.WriteLine();
             Console.WriteLine("Підсумкова величина теми: ліки, у яких термін придатності спливає за 30 днів.");
+        }
+
+        static void AddItemFlow(double[] values, ref int count, int capacity)
+        {
+            if (count >= capacity)
+            {
+                Console.WriteLine("Сховище заповнене (досягнуто Capacity). Новий запис додати неможливо.");
+                return;
+            }
+
+            double newValue = ReadDouble("Введіть значення: ", 0.0, 1000000.0);
+            bool added = AddValue(values, ref count, newValue, capacity);
+
+            if (added)
+            {
+                Console.WriteLine($"Додано позицію №{count}. Поточна кількість елементів: {count}.");
+            }
+        }
+
+        static bool AddValue(double[] values, ref int count, double newValue, int capacity)
+        {
+            if (values == null || count < 0 || count >= capacity || values.Length < capacity)
+            {
+                Console.WriteLine("Помилка: неможливо додати значення.");
+                return false;
+            }
+
+            values[count] = newValue;
+            count++;
+            return true;
+        }
+
+        static void PrintValuesTable(double[] values, int count)
+        {
+            Console.WriteLine("=== Список значень ===");
+            if (values == null || count <= 0)
+            {
+                Console.WriteLine("Масив порожній. Елементів для виведення немає.");
+                return;
+            }
+
+            Console.WriteLine($"{"№",5} {"Значення",16}");
+            Console.WriteLine("---------------------");
+            for (int i = 0; i < count; i++)
+            {
+                Console.WriteLine($"{i + 1,5} {values[i],16:F2}");
+            }
+            Console.WriteLine("---------------------");
+            Console.WriteLine($"Усього елементів: {count}");
+        }
+
+        static void FindMaxValue(double[] values, int count, out double maxValue, out int maxNumber)
+        {
+            if (values == null || count <= 0)
+            {
+                maxValue = 0;
+                maxNumber = -1;
+                return;
+            }
+
+            maxValue = values[0];
+            maxNumber = 1;
+
+            for (int i = 1; i < count; i++)
+            {
+                if (values[i] > maxValue)
+                {
+                    maxValue = values[i];
+                    maxNumber = i + 1;
+                }
+            }
+        }
+        static void CalculateStats(double[] values, int count, out double sum, out double average)
+        {
+            sum = 0;
+            for (int i = 0; i < count; i++)
+            {
+                sum += values[i];
+            }
+
+            average = count > 0 ? sum / count : 0;
+        }
+
+        static void ShowStatisticsFlow(double[] values, int count)
+        {
+            Console.WriteLine("=== Статистика значень ===");
+            if (values == null || count <= 0)
+            {
+                Console.WriteLine("Набір даних порожній — статистику не сформовано.");
+                return;
+            }
+
+            FindMaxValue(values, count, out double maxVal, out int maxNum);
+            CalculateStats(values, count, out double sum, out double avg);
+
+            Console.WriteLine($"Кількість елементів: {count}");
+            Console.WriteLine($"Найбільше значення: {maxVal:F2} (позиція №{maxNum})");
+            Console.WriteLine($"Сума: {sum:F2}");
+            Console.WriteLine($"Середнє арифметичне: {avg:F2}");
         }
 
         static double CalculateBatchCost(int quantity, double unitPrice)

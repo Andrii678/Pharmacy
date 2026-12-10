@@ -11,6 +11,10 @@ namespace Pharmacy
             Console.OutputEncoding = Encoding.UTF8;
             Console.InputEncoding = Encoding.UTF8;
 
+            const int Capacity = 100;
+            double[] values = new double[Capacity];
+            int count = 0;
+
             bool running = true;
 
             while (running)

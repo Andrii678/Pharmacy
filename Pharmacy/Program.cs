@@ -228,6 +228,7 @@ namespace Pharmacy
             Console.WriteLine();
             Console.WriteLine("Підсумкова величина теми: ліки, у яких термін придатності спливає за 30 днів.");
         }
+
         static int FindFormIndexById(int[] formIds, int formCount, int id)
         {
             if (formIds == null || formCount <= 0)
@@ -526,6 +527,119 @@ namespace Pharmacy
             return grid;
         }
 
+        static void PrintPivotTableWithTotals(
+            double[,] grid,
+            int[] formIds,
+            string[] formNames,
+            bool[] formActive,
+            int formCount,
+            bool sumByAmount)
+        {
+            int rows = grid.GetLength(0);
+            int cols = grid.GetLength(1);
+
+            if (rows == 0)
+            {
+                Console.WriteLine("Довідник форм випуску порожній — зведену таблицю побудувати неможливо.");
+                return;
+            }
+
+            Console.WriteLine(sumByAmount
+                ? "=== Зведена таблиця: сума вартості (ціна × к-сть), грн ==="
+                : "=== Зведена таблиця: кількість позицій (записів) ===");
+
+            string[] colHeaders = { "Без рецепта", "За рецептом" };
+            int lineWidth = 4 + 1 + 22 + 1 + cols * 15 + 16;
+
+            Console.Write($"{"Код",4} {"Форма випуску",-22}");
+            for (int j = 0; j < cols; j++)
+            {
+                Console.Write($"{colHeaders[j],15}");
+            }
+            Console.WriteLine($"{"Разом по рядку",16}");
+            Console.WriteLine(new string('-', lineWidth));
+
+            double[] colTotals = new double[cols];
+            double rowTotalsSum = 0;
+
+            for (int i = 0; i < rows; i++)
+            {
+                double rowTotal = 0;
+                string statusMark = formActive[i] ? "" : " (вимк.)";
+                string label = formNames[i] + statusMark;
+                if (label.Length > 22)
+                {
+                    label = label.Substring(0, 22);
+                }
+
+                Console.Write($"{formIds[i],4} {label,-22}");
+
+                for (int j = 0; j < cols; j++)
+                {
+                    double cell = grid[i, j];
+                    rowTotal += cell;
+                    colTotals[j] += cell;
+
+                    if (sumByAmount)
+                    {
+                        Console.Write($"{cell,15:F2}");
+                    }
+                    else
+                    {
+                        Console.Write($"{(int)Math.Round(cell),15}");
+                    }
+                }
+
+                rowTotalsSum += rowTotal;
+
+                if (sumByAmount)
+                {
+                    Console.WriteLine($"{rowTotal,16:F2}");
+                }
+                else
+                {
+                    Console.WriteLine($"{(int)Math.Round(rowTotal),16}");
+                }
+            }
+
+            Console.WriteLine(new string('-', lineWidth));
+            Console.Write($"{"",4} {"Разом по стовпцю",-22}");
+
+            double colTotalsSum = 0;
+            for (int j = 0; j < cols; j++)
+            {
+                colTotalsSum += colTotals[j];
+                if (sumByAmount)
+                {
+                    Console.Write($"{colTotals[j],15:F2}");
+                }
+                else
+                {
+                    Console.Write($"{(int)Math.Round(colTotals[j]),15}");
+                }
+            }
+
+            double grandTotal = rowTotalsSum;
+            if (sumByAmount)
+            {
+                Console.WriteLine($"{grandTotal,16:F2}");
+                Console.WriteLine();
+                Console.WriteLine($"Перевірка: сума підсумків рядків = {rowTotalsSum:F2}, сума підсумків стовпців = {colTotalsSum:F2}.");
+                Console.WriteLine(Math.Abs(rowTotalsSum - colTotalsSum) < 1e-6
+                    ? "Суми збігаються (зведена таблиця порахована коректно)."
+                    : "Увага: суми не збігаються!");
+            }
+            else
+            {
+                Console.WriteLine($"{(int)Math.Round(grandTotal),16}");
+                Console.WriteLine();
+                Console.WriteLine($"Перевірка: сума підсумків рядків = {(int)Math.Round(rowTotalsSum)}, сума підсумків стовпців = {(int)Math.Round(colTotalsSum)}.");
+                Console.WriteLine(Math.Abs(rowTotalsSum - colTotalsSum) < 1e-6
+                    ? "Суми збігаються (зведена таблиця порахована коректно)."
+                    : "Увага: суми не збігаються!");
+            }
+        }
+
         static void ShowPivotTableFlow(
             int[] medFormIds,
             int[] medQuantities,
@@ -545,7 +659,7 @@ namespace Pharmacy
 
             if (medCount <= 0)
             {
-                Console.WriteLine("Сховище лікарських засобів порожнє — у сітці будуть нульові значення.");
+                Console.WriteLine("Сховище лікарських засобів порожнє — у таблиці будуть нульові значення.");
             }
 
             Console.WriteLine("Оберіть режим зведення:");
@@ -560,42 +674,9 @@ namespace Pharmacy
                 formIds, formCount, sumByAmount
             );
 
-            Console.WriteLine(sumByAmount
-                ? "=== Сітка зведеної таблиці: сума вартості (ціна × к-сть), грн ==="
-                : "=== Сітка зведеної таблиці: кількість позицій (записів) ===");
-            Console.WriteLine($"{"Код",4} {"Форма випуску",-22} {"Без рецепта",15} {"За рецептом",15}");
-            Console.WriteLine(new string('-', 58));
-
-            int rows = grid.GetLength(0);
-            int cols = grid.GetLength(1);
-
-            for (int i = 0; i < rows; i++)
-            {
-                string statusMark = formActive[i] ? "" : " (вимк.)";
-                string label = formNames[i] + statusMark;
-                if (label.Length > 22)
-                {
-                    label = label.Substring(0, 22);
-                }
-
-                Console.Write($"{formIds[i],4} {label,-22}");
-                for (int j = 0; j < cols; j++)
-                {
-                    if (sumByAmount)
-                    {
-                        Console.Write($"{grid[i, j],15:F2}");
-                    }
-                    else
-                    {
-                        Console.Write($"{(int)Math.Round(grid[i, j]),15}");
-                    }
-                }
-                Console.WriteLine();
-            }
-
-            Console.WriteLine(new string('-', 58));
+            PrintPivotTableWithTotals(grid, formIds, formNames, formActive, formCount, sumByAmount);
         }
-        static void PrintMedicinesHeader()
+      static void PrintMedicinesHeader()
         {
             Console.WriteLine(
                 $"{"Код",4} {"Назва",-20} {"Виробник",-14} {"Форма випуску",-16} {"К-сть",6} {"Ціна",9} {"Термін(дн)",11} {"Рецепт",7}"
@@ -1187,7 +1268,8 @@ namespace Pharmacy
             Console.WriteLine($"Найменша ціна: {minPrice:F2} грн (запис №{minPriceId})");
             Console.WriteLine($"Найбільша ціна: {maxPrice:F2} грн (запис №{maxPriceId})");
             Console.WriteLine($"Середня ціна: {averagePrice:F2} грн");
-        }   static string ReadNonEmptyText(string prompt, int minLength)
+        }
+        static string ReadNonEmptyText(string prompt, int minLength)
         {
             while (true)
             {

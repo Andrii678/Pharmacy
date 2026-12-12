@@ -27,6 +27,13 @@ namespace Pharmacy
             int medCount = 0;
             int medNextId = 1;
 
+            const int FormCapacity = 20;
+            int[] formIds = new int[FormCapacity];
+            string[] formNames = new string[FormCapacity];
+            bool[] formActive = new bool[FormCapacity];
+            int formCount = 0;
+            int formNextId = 1;
+
             bool running = true;
 
             while (running)
@@ -140,6 +147,14 @@ namespace Pharmacy
                         Pause();
                         break;
 
+                    case "16":
+                        ManageFormsMenuFlow(
+                            formIds, formNames, formActive, ref formCount, ref formNextId, FormCapacity,
+                            medFormIds, medCount
+                        );
+                        Pause();
+                        break;
+
                     case "0":
                         running = false;
                         Console.WriteLine("Роботу завершено. До побачення!");
@@ -171,6 +186,7 @@ namespace Pharmacy
             Console.WriteLine("13 — змінити лікарський засіб за кодом");
             Console.WriteLine("14 — видалити лікарський засіб за кодом");
             Console.WriteLine("15 — підсумки по лікарських засобах");
+            Console.WriteLine("16 — довідник «Форма випуску»");
             Console.WriteLine("0 — вихід");
             Console.Write("Ваш вибір: ");
         }
@@ -202,7 +218,193 @@ namespace Pharmacy
             Console.WriteLine();
             Console.WriteLine("Підсумкова величина теми: ліки, у яких термін придатності спливає за 30 днів.");
         }
+        static int FindFormIndexById(int[] formIds, int formCount, int id)
+        {
+            if (formIds == null || formCount <= 0)
+            {
+                return -1;
+            }
 
+            for (int i = 0; i < formCount; i++)
+            {
+                if (formIds[i] == id)
+                {
+                    return i;
+                }
+            }
+
+            return -1;
+        }
+
+        static string GetFormNameById(int[] formIds, string[] formNames, int formCount, int id)
+        {
+            int index = FindFormIndexById(formIds, formCount, id);
+            if (index >= 0 && formNames != null)
+            {
+                return formNames[index];
+            }
+
+            return "(невідома)";
+        }
+
+        static bool IsFormNameDuplicate(string[] formNames, int formCount, string candidateName)
+        {
+            if (formNames == null || formCount <= 0)
+            {
+                return false;
+            }
+
+            string normalizedCandidate = candidateName.Trim().ToLowerInvariant();
+            for (int i = 0; i < formCount; i++)
+            {
+                if (formNames[i] != null && formNames[i].Trim().ToLowerInvariant() == normalizedCandidate)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        static void PrintFormsTable(int[] formIds, string[] formNames, bool[] formActive, int formCount)
+        {
+            Console.WriteLine("=== Довідник форм випуску ===");
+            if (formIds == null || formCount <= 0)
+            {
+                Console.WriteLine("Довідник форм випуску порожній.");
+                return;
+            }
+
+            Console.WriteLine($"{"Код",5} {"Назва форми випуску",-26} {"Статус",12}");
+            Console.WriteLine(new string('-', 45));
+
+            for (int i = 0; i < formCount; i++)
+            {
+                string statusText = formActive[i] ? "активна" : "вимкнена";
+                Console.WriteLine($"{formIds[i],5} {formNames[i],-26} {statusText,12}");
+            }
+
+            Console.WriteLine(new string('-', 45));
+            Console.WriteLine($"Усього позицій у довіднику: {formCount}");
+        }
+
+        static void AddFormFlow(
+            int[] formIds,
+            string[] formNames,
+            bool[] formActive,
+            ref int formCount,
+            ref int formNextId,
+            int formCapacity)
+        {
+            if (formCount >= formCapacity)
+            {
+                Console.WriteLine("Довідник форм випуску заповнений (досягнуто ліміту).");
+                return;
+            }
+
+            string name = ReadNonEmptyText("Введіть назву форми випуску: ", 2);
+            if (IsFormNameDuplicate(formNames, formCount, name))
+            {
+                Console.WriteLine($"Помилка: форма випуску «{name}» уже існує в довіднику (без урахування регістру).");
+                return;
+            }
+
+            formIds[formCount] = formNextId;
+            formNames[formCount] = name;
+            formActive[formCount] = true;
+
+            formCount++;
+            formNextId++;
+
+            Console.WriteLine($"Додано форму випуску №{formIds[formCount - 1]} («{name}»). Позицій у довіднику: {formCount}.");
+        }
+
+        static void ToggleFormActiveFlow(
+            int[] formIds,
+            string[] formNames,
+            bool[] formActive,
+            int formCount,
+            int[] medFormIds,
+            int medCount)
+        {
+            if (formCount <= 0)
+            {
+                Console.WriteLine("Довідник порожній — змінювати нічого.");
+                return;
+            }
+
+            PrintFormsTable(formIds, formNames, formActive, formCount);
+            int targetId = ReadInt("Введіть код форми випуску для перемикання активності: ", 1, int.MaxValue);
+            int index = FindFormIndexById(formIds, formCount, targetId);
+
+            if (index == -1)
+            {
+                Console.WriteLine($"Форму випуску з кодом №{targetId} не знайдено.");
+                return;
+            }
+
+            int linkedMeds = 0;
+            for (int i = 0; i < medCount; i++)
+            {
+                if (medFormIds[i] == targetId)
+                {
+                    linkedMeds++;
+                }
+            }
+
+            formActive[index] = !formActive[index];
+            string newState = formActive[index] ? "АКТИВНА" : "ВИМКНЕНА";
+            Console.WriteLine($"Позиція №{formIds[index]} («{formNames[index]}») тепер {newState}.");
+
+            if (!formActive[index] && linkedMeds > 0)
+            {
+                Console.WriteLine($"Примітка: на цю позицію посилаються {linkedMeds} запис(и) у реєстрі — назва у старих записах зберігається, але для нових вона не пропонуватиметься.");
+            }
+        }
+
+        static void ManageFormsMenuFlow(
+            int[] formIds,
+            string[] formNames,
+            bool[] formActive,
+            ref int formCount,
+            ref int formNextId,
+            int formCapacity,
+            int[] medFormIds,
+            int medCount)
+        {
+            while (true)
+            {
+                Console.WriteLine("=== Довідник: Форма випуску ===");
+                Console.WriteLine("1 — переглянути всі форми випуску");
+                Console.WriteLine("2 — додати нову форму випуску");
+                Console.WriteLine("3 — увімкнути / вимкнути форму випуску");
+                Console.WriteLine("0 — повернутися до головного меню");
+                Console.Write("Ваш вибір: ");
+
+                string subChoice = (Console.ReadLine() ?? string.Empty).Trim();
+                Console.WriteLine();
+
+                switch (subChoice)
+                {
+                    case "1":
+                        PrintFormsTable(formIds, formNames, formActive, formCount);
+                        break;
+                    case "2":
+                        AddFormFlow(formIds, formNames, formActive, ref formCount, ref formNextId, formCapacity);
+                        break;
+                    case "3":
+                        ToggleFormActiveFlow(formIds, formNames, formActive, formCount, medFormIds, medCount);
+                        break;
+                    case "0":
+                        return;
+                    default:
+                        Console.WriteLine("Помилка: оберіть пункт від 0 до 3.");
+                        break;
+                }
+
+                Console.WriteLine();
+            }
+        }
         static void PrintMedicinesHeader()
         {
             Console.WriteLine(
@@ -660,7 +862,6 @@ namespace Pharmacy
             Console.WriteLine($"Запис №{targetId} видалено. Залишилось записів: {count}.");
         }
 
-        // Рівень Б: підсумки за один прохід масиву через out-параметри
         static void CalculateMedicinesSummary(
             int[] ids,
             double[] prices,
@@ -746,7 +947,6 @@ namespace Pharmacy
             Console.WriteLine($"Найбільша ціна: {maxPrice:F2} грн (запис №{maxPriceId})");
             Console.WriteLine($"Середня ціна: {averagePrice:F2} грн");
         }
-
         static string ReadNonEmptyText(string prompt, int minLength)
         {
             while (true)

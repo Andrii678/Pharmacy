@@ -318,7 +318,7 @@ namespace Pharmacy
             Console.WriteLine("8 — показати всі лікарські засоби таблицею");
             Console.WriteLine("9 — додати лікарський засіб");
             Console.WriteLine("10 — заповнити тестовими даними (довідник і ліки)");
-            Console.WriteLine("11 — пошук ліків за частиною назви");
+            Console.WriteLine("11 — пошук ліків за текстовими полями");
             Console.WriteLine("12 — пошук ліків за діапазоном ціни");
             Console.WriteLine("13 — змінити лікарський засіб за кодом");
             Console.WriteLine("14 — видалити лікарський засіб за кодом");
@@ -1018,20 +1018,42 @@ namespace Pharmacy
             Console.WriteLine($"Додано позицій у довідник: {addedForms}. Додано тестових записів: {added}. Усього записів: {count}.");
         }
 
+        static bool MatchesSearchQuery(string? fieldValue, string query, bool startsWithOnly)
+        {
+            string normalizedField = Normalize(fieldValue);
+            if (normalizedField.Length == 0 || query.Length == 0)
+            {
+                return false;
+            }
+
+            if (startsWithOnly)
+            {
+                return normalizedField.StartsWith(query, StringComparison.OrdinalIgnoreCase);
+            }
+
+            return normalizedField.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
         static void SearchMedicinesByName(
             int[] ids, string[] names, string[] manufacturers, int[] formIds,
             int[] quantities, double[] prices, int[] shelfLifeDays, bool[] isPrescription,
             int count,
             int[] dirFormIds, string[] dirFormNames, int dirFormCount)
         {
-            Console.WriteLine("=== Пошук ліків за частиною назви ===");
+            Console.WriteLine("=== Пошук ліків за текстовими полями ===");
             if (count <= 0)
             {
                 Console.WriteLine("Сховище лікарських засобів порожнє.");
                 return;
             }
 
-            Console.Write("Введіть частину назви: ");
+            Console.WriteLine("Оберіть режим пошуку:");
+            Console.WriteLine("  1 — будь-де в рядку");
+            Console.WriteLine("  2 — лише з початку значення");
+            int modeChoice = ReadInt("Ваш вибір (1 або 2): ", 1, 2);
+            bool startsWithOnly = (modeChoice == 2);
+
+            Console.Write("Введіть пошуковий запит (назва, виробник або форма випуску): ");
             string query = Normalize(Console.ReadLine());
 
             if (query.Length == 0)
@@ -1040,25 +1062,39 @@ namespace Pharmacy
                 return;
             }
 
-            string queryLower = query.ToLowerInvariant();
             int foundCount = 0;
-            bool headerPrinted = false;
 
             for (int i = 0; i < count; i++)
             {
-                if (Normalize(names[i]).ToLowerInvariant().Contains(queryLower))
+                string formName = GetFormNameById(dirFormIds, dirFormNames, dirFormCount, formIds[i]);
+
+                bool matchName = MatchesSearchQuery(names[i], query, startsWithOnly);
+                bool matchManufacturer = MatchesSearchQuery(manufacturers[i], query, startsWithOnly);
+                bool matchForm = MatchesSearchQuery(formName, query, startsWithOnly);
+
+                if (matchName || matchManufacturer || matchForm)
                 {
-                    if (!headerPrinted)
+                    string matchedFields = string.Empty;
+                    if (matchName)
                     {
-                        PrintMedicinesHeader();
-                        headerPrinted = true;
+                        matchedFields += (matchedFields.Length > 0 ? ", " : string.Empty) + "назва";
+                    }
+                    if (matchManufacturer)
+                    {
+                        matchedFields += (matchedFields.Length > 0 ? ", " : string.Empty) + "виробник";
+                    }
+                    if (matchForm)
+                    {
+                        matchedFields += (matchedFields.Length > 0 ? ", " : string.Empty) + "форма випуску";
                     }
 
-                    string formName = GetFormNameById(dirFormIds, dirFormNames, dirFormCount, formIds[i]);
+                    Console.WriteLine($"Збіг у полі: [{matchedFields}]");
+                    PrintMedicinesHeader();
                     PrintMedicineRow(
                         ids[i], names[i], manufacturers[i], formName,
                         quantities[i], prices[i], shelfLifeDays[i], isPrescription[i]
                     );
+                    Console.WriteLine();
                     foundCount++;
                 }
             }
@@ -1069,7 +1105,6 @@ namespace Pharmacy
             }
             else
             {
-                Console.WriteLine(new string('-', 94));
                 Console.WriteLine($"Знайдено записів: {foundCount}.");
             }
         }

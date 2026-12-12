@@ -135,6 +135,11 @@ namespace Pharmacy
                         Pause();
                         break;
 
+                    case "15":
+                        ShowMedicinesSummaryFlow(medIds, medPrices, medShelfLifeDays, medCount);
+                        Pause();
+                        break;
+
                     case "0":
                         running = false;
                         Console.WriteLine("Роботу завершено. До побачення!");
@@ -165,6 +170,7 @@ namespace Pharmacy
             Console.WriteLine("12 — пошук ліків за діапазоном ціни");
             Console.WriteLine("13 — змінити лікарський засіб за кодом");
             Console.WriteLine("14 — видалити лікарський засіб за кодом");
+            Console.WriteLine("15 — підсумки по лікарських засобах");
             Console.WriteLine("0 — вихід");
             Console.Write("Ваш вибір: ");
         }
@@ -574,6 +580,7 @@ namespace Pharmacy
                 Console.WriteLine("Помилка: введіть «так», «ні» або натисніть Enter.");
             }
         }
+
         static void EditMedicineFlow(
             int[] ids, string[] names, string[] manufacturers, int[] formIds,
             int[] quantities, double[] prices, int[] shelfLifeDays, bool[] isPrescription,
@@ -607,6 +614,7 @@ namespace Pharmacy
 
             Console.WriteLine($"Запис №{ids[index]} оновлено.");
         }
+
         static void DeleteMedicineFlow(
             int[] ids, string[] names, string[] manufacturers, int[] formIds,
             int[] quantities, double[] prices, int[] shelfLifeDays, bool[] isPrescription,
@@ -650,6 +658,93 @@ namespace Pharmacy
 
             count--;
             Console.WriteLine($"Запис №{targetId} видалено. Залишилось записів: {count}.");
+        }
+
+        // Рівень Б: підсумки за один прохід масиву через out-параметри
+        static void CalculateMedicinesSummary(
+            int[] ids,
+            double[] prices,
+            int[] shelfLifeDays,
+            int count,
+            out int totalCount,
+            out int expiringIn30DaysCount,
+            out double minPrice,
+            out int minPriceId,
+            out double maxPrice,
+            out int maxPriceId,
+            out double averagePrice)
+        {
+            totalCount = 0;
+            expiringIn30DaysCount = 0;
+            minPrice = 0;
+            minPriceId = -1;
+            maxPrice = 0;
+            maxPriceId = -1;
+            averagePrice = 0;
+
+            if (ids == null || prices == null || shelfLifeDays == null || count <= 0)
+            {
+                return;
+            }
+
+            totalCount = count;
+            double sum = 0;
+
+            minPrice = prices[0];
+            minPriceId = ids[0];
+            maxPrice = prices[0];
+            maxPriceId = ids[0];
+
+            for (int i = 0; i < count; i++)
+            {
+                sum += prices[i];
+
+                if (shelfLifeDays[i] >= 0 && shelfLifeDays[i] <= 30)
+                {
+                    expiringIn30DaysCount++;
+                }
+
+                if (prices[i] < minPrice)
+                {
+                    minPrice = prices[i];
+                    minPriceId = ids[i];
+                }
+
+                if (prices[i] > maxPrice)
+                {
+                    maxPrice = prices[i];
+                    maxPriceId = ids[i];
+                }
+            }
+
+            averagePrice = sum / count;
+        }
+
+        static void ShowMedicinesSummaryFlow(int[] ids, double[] prices, int[] shelfLifeDays, int count)
+        {
+            Console.WriteLine("=== Підсумки по лікарських засобах ===");
+            if (count <= 0)
+            {
+                Console.WriteLine("Сховище порожнє — підсумки обчислити неможливо.");
+                return;
+            }
+
+            CalculateMedicinesSummary(
+                ids, prices, shelfLifeDays, count,
+                out int totalCount,
+                out int expiringCount,
+                out double minPrice,
+                out int minPriceId,
+                out double maxPrice,
+                out int maxPriceId,
+                out double averagePrice
+            );
+
+            Console.WriteLine($"Кількість записів: {totalCount}");
+            Console.WriteLine($"Ліків, у яких термін придатності спливає за 30 днів: {expiringCount}");
+            Console.WriteLine($"Найменша ціна: {minPrice:F2} грн (запис №{minPriceId})");
+            Console.WriteLine($"Найбільша ціна: {maxPrice:F2} грн (запис №{maxPriceId})");
+            Console.WriteLine($"Середня ціна: {averagePrice:F2} грн");
         }
 
         static string ReadNonEmptyText(string prompt, int minLength)

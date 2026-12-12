@@ -117,6 +117,24 @@ namespace Pharmacy
                         Pause();
                         break;
 
+                    case "13":
+                        EditMedicineFlow(
+                            medIds, medNames, medManufacturers, medFormIds,
+                            medQuantities, medPrices, medShelfLifeDays, medIsPrescription,
+                            medCount
+                        );
+                        Pause();
+                        break;
+
+                    case "14":
+                        DeleteMedicineFlow(
+                            medIds, medNames, medManufacturers, medFormIds,
+                            medQuantities, medPrices, medShelfLifeDays, medIsPrescription,
+                            ref medCount
+                        );
+                        Pause();
+                        break;
+
                     case "0":
                         running = false;
                         Console.WriteLine("Роботу завершено. До побачення!");
@@ -145,6 +163,8 @@ namespace Pharmacy
             Console.WriteLine("10 — заповнити лікарські засоби тестовими даними");
             Console.WriteLine("11 — пошук ліків за частиною назви");
             Console.WriteLine("12 — пошук ліків за діапазоном ціни");
+            Console.WriteLine("13 — змінити лікарський засіб за кодом");
+            Console.WriteLine("14 — видалити лікарський засіб за кодом");
             Console.WriteLine("0 — вихід");
             Console.Write("Ваш вибір: ");
         }
@@ -193,6 +213,24 @@ namespace Pharmacy
             Console.WriteLine(
                 $"{id,4} {name,-22} {manufacturer,-16} {formId,6} {quantity,6} {price,9:F2} {shelfLifeDays,11} {rxText,7}"
             );
+        }
+
+        static int FindMedicineIndexById(int[] ids, int count, int targetId)
+        {
+            if (ids == null || count <= 0)
+            {
+                return -1;
+            }
+
+            for (int i = 0; i < count; i++)
+            {
+                if (ids[i] == targetId)
+                {
+                    return i;
+                }
+            }
+
+            return -1;
         }
 
         static void AddMedicineFlow(
@@ -335,6 +373,7 @@ namespace Pharmacy
 
             Console.WriteLine($"Додано тестових записів: {added}. Усього записів: {count}.");
         }
+
         static void SearchMedicinesByName(
             int[] ids, string[] names, string[] manufacturers, int[] formIds,
             int[] quantities, double[] prices, int[] shelfLifeDays, bool[] isPrescription,
@@ -387,6 +426,7 @@ namespace Pharmacy
                 Console.WriteLine($"Знайдено записів: {foundCount}.");
             }
         }
+
         static void SearchMedicinesByPriceRange(
             int[] ids, string[] names, string[] manufacturers, int[] formIds,
             int[] quantities, double[] prices, int[] shelfLifeDays, bool[] isPrescription,
@@ -438,6 +478,178 @@ namespace Pharmacy
                 Console.WriteLine(new string('-', 87));
                 Console.WriteLine($"Знайдено записів: {foundCount}.");
             }
+        }
+
+        static string ReadOptionalTextWithDefault(string prompt, string currentValue, int minLength)
+        {
+            while (true)
+            {
+                Console.Write($"{prompt} [{currentValue}]: ");
+                string input = (Console.ReadLine() ?? string.Empty).Trim();
+
+                if (input.Length == 0)
+                {
+                    return currentValue;
+                }
+
+                if (input.Length < minLength)
+                {
+                    Console.WriteLine($"Помилка: довжина має бути не менше {minLength} символів або натисніть Enter.");
+                    continue;
+                }
+
+                return input;
+            }
+        }
+
+        static int ReadOptionalIntWithDefault(string prompt, int currentValue, int min, int max)
+        {
+            while (true)
+            {
+                Console.Write($"{prompt} [{currentValue}]: ");
+                string input = (Console.ReadLine() ?? string.Empty).Trim();
+
+                if (input.Length == 0)
+                {
+                    return currentValue;
+                }
+
+                if (!int.TryParse(input, NumberStyles.Integer, CultureInfo.CurrentCulture, out int value) ||
+                    value < min || value > max)
+                {
+                    Console.WriteLine($"Помилка: введіть ціле число від {min} до {max} або натисніть Enter.");
+                    continue;
+                }
+
+                return value;
+            }
+        }
+
+        static double ReadOptionalDoubleWithDefault(string prompt, double currentValue, double min, double max)
+        {
+            while (true)
+            {
+                Console.Write($"{prompt} [{currentValue:F2}]: ");
+                string input = (Console.ReadLine() ?? string.Empty).Trim().Replace(',', '.');
+
+                if (input.Length == 0)
+                {
+                    return currentValue;
+                }
+
+                if (!double.TryParse(input, NumberStyles.Float, CultureInfo.InvariantCulture, out double value) ||
+                    double.IsNaN(value) || double.IsInfinity(value) || value < min || value > max)
+                {
+                    Console.WriteLine($"Помилка: введіть число від {min} до {max} або натисніть Enter.");
+                    continue;
+                }
+
+                return value;
+            }
+        }
+
+        static bool ReadOptionalBoolWithDefault(string prompt, bool currentValue)
+        {
+            string currentText = currentValue ? "так" : "ні";
+            while (true)
+            {
+                Console.Write($"{prompt} [{currentText}]: ");
+                string input = (Console.ReadLine() ?? string.Empty).Trim().ToLowerInvariant();
+
+                if (input.Length == 0)
+                {
+                    return currentValue;
+                }
+
+                if (input == "так")
+                {
+                    return true;
+                }
+
+                if (input == "ні")
+                {
+                    return false;
+                }
+
+                Console.WriteLine("Помилка: введіть «так», «ні» або натисніть Enter.");
+            }
+        }
+        static void EditMedicineFlow(
+            int[] ids, string[] names, string[] manufacturers, int[] formIds,
+            int[] quantities, double[] prices, int[] shelfLifeDays, bool[] isPrescription,
+            int count)
+        {
+            Console.WriteLine("=== Зміна лікарського засобу ===");
+            if (count <= 0)
+            {
+                Console.WriteLine("Сховище лікарських засобів порожнє.");
+                return;
+            }
+
+            int targetId = ReadInt("Введіть код запису для зміни: ", 1, int.MaxValue);
+            int index = FindMedicineIndexById(ids, count, targetId);
+
+            if (index == -1)
+            {
+                Console.WriteLine($"Запису з кодом №{targetId} не знайдено.");
+                return;
+            }
+
+            Console.WriteLine($"Редагування запису №{ids[index]} (порожній Enter залишає поточне значення):");
+
+            names[index] = ReadOptionalTextWithDefault("Назва", names[index], 2);
+            manufacturers[index] = ReadOptionalTextWithDefault("Виробник", manufacturers[index], 2);
+            formIds[index] = ReadOptionalIntWithDefault("Код форми випуску", formIds[index], 1, 50);
+            quantities[index] = ReadOptionalIntWithDefault("Кількість на складі", quantities[index], 0, 100000);
+            prices[index] = ReadOptionalDoubleWithDefault("Ціна (грн)", prices[index], 0.0, 1000000.0);
+            shelfLifeDays[index] = ReadOptionalIntWithDefault("Термін придатності (днів)", shelfLifeDays[index], 0, 3650);
+            isPrescription[index] = ReadOptionalBoolWithDefault("Чи за рецептом (так/ні)", isPrescription[index]);
+
+            Console.WriteLine($"Запис №{ids[index]} оновлено.");
+        }
+        static void DeleteMedicineFlow(
+            int[] ids, string[] names, string[] manufacturers, int[] formIds,
+            int[] quantities, double[] prices, int[] shelfLifeDays, bool[] isPrescription,
+            ref int count)
+        {
+            Console.WriteLine("=== Видалення лікарського засобу ===");
+            if (count <= 0)
+            {
+                Console.WriteLine("Сховище лікарських засобів порожнє — видаляти нічого.");
+                return;
+            }
+
+            int targetId = ReadInt("Введіть код запису для видалення: ", 1, int.MaxValue);
+            int index = FindMedicineIndexById(ids, count, targetId);
+
+            if (index == -1)
+            {
+                Console.WriteLine($"Запису з кодом №{targetId} не знайдено.");
+                return;
+            }
+
+            Console.Write($"Справді видалити запис №{ids[index]} («{names[index]}»)? (так/ні): ");
+            string confirm = (Console.ReadLine() ?? string.Empty).Trim().ToLowerInvariant();
+            if (confirm != "так")
+            {
+                Console.WriteLine("Видалення скасовано.");
+                return;
+            }
+
+            for (int i = index; i < count - 1; i++)
+            {
+                ids[i] = ids[i + 1];
+                names[i] = names[i + 1];
+                manufacturers[i] = manufacturers[i + 1];
+                formIds[i] = formIds[i + 1];
+                quantities[i] = quantities[i + 1];
+                prices[i] = prices[i + 1];
+                shelfLifeDays[i] = shelfLifeDays[i + 1];
+                isPrescription[i] = isPrescription[i + 1];
+            }
+
+            count--;
+            Console.WriteLine($"Запис №{targetId} видалено. Залишилось записів: {count}.");
         }
 
         static string ReadNonEmptyText(string prompt, int minLength)

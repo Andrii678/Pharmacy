@@ -39,7 +39,7 @@ namespace Pharmacy
             while (running)
             {
                 ShowMenu();
-                string choice = (Console.ReadLine() ?? string.Empty).Trim();
+                string choice = Normalize(Console.ReadLine());
                 Console.WriteLine();
 
                 switch (choice)
@@ -178,6 +178,112 @@ namespace Pharmacy
             }
         }
 
+        static string Normalize(string? input)
+        {
+            if (input == null)
+            {
+                return string.Empty;
+            }
+
+            string result = input.Trim();
+            while (result.Contains("  "))
+            {
+                result = result.Replace("  ", " ");
+            }
+
+            return result;
+        }
+
+        static bool LooksLikeName(string? value)
+        {
+            string normalized = Normalize(value);
+            if (normalized.Length < 2)
+            {
+                return false;
+            }
+
+            int letterCount = 0;
+            for (int i = 0; i < normalized.Length; i++)
+            {
+                char c = normalized[i];
+                if (char.IsLetter(c))
+                {
+                    letterCount++;
+                }
+                else if (c != ' ' && c != '-' && c != '\'')
+                {
+                    return false;
+                }
+            }
+
+            return letterCount >= 2;
+        }
+
+        static string ReadValidatedName(string prompt, int minLength = 2, int maxLength = 60)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+                string value = Normalize(Console.ReadLine());
+
+                if (value.Length < minLength)
+                {
+                    Console.WriteLine($"Помилка: введіть щонайменше {minLength} символи.");
+                    continue;
+                }
+
+                if (value.Length > maxLength)
+                {
+                    Console.WriteLine($"Помилка: введіть не більше {maxLength} символів.");
+                    continue;
+                }
+
+                if (!LooksLikeName(value))
+                {
+                    Console.WriteLine("Помилка: допускаються лише літери, пробіли, дефіси та апострофи (мінімум 2 літери).");
+                    continue;
+                }
+
+                return value;
+            }
+        }
+
+        static string ReadOptionalValidatedNameWithDefault(string prompt, string currentValue, int minLength = 2, int maxLength = 60)
+        {
+            while (true)
+            {
+                Console.Write($"{prompt} [{currentValue}]: ");
+                string rawInput = Console.ReadLine() ?? string.Empty;
+
+                if (Normalize(rawInput).Length == 0)
+                {
+                    return Normalize(currentValue);
+                }
+
+                string value = Normalize(rawInput);
+
+                if (value.Length < minLength)
+                {
+                    Console.WriteLine($"Помилка: введіть щонайменше {minLength} символи або натисніть Enter.");
+                    continue;
+                }
+
+                if (value.Length > maxLength)
+                {
+                    Console.WriteLine($"Помилка: введіть не більше {maxLength} символів або натисніть Enter.");
+                    continue;
+                }
+
+                if (!LooksLikeName(value))
+                {
+                    Console.WriteLine("Помилка: допускаються лише літери, пробіли, дефіси та апострофи (мінімум 2 літери).");
+                    continue;
+                }
+
+                return value;
+            }
+        }
+
         static void ShowMenu()
         {
             Console.WriteLine("=== Аптека ===");
@@ -265,10 +371,10 @@ namespace Pharmacy
                 return false;
             }
 
-            string normalizedCandidate = candidateName.Trim().ToLowerInvariant();
+            string normalizedCandidate = Normalize(candidateName).ToLowerInvariant();
             for (int i = 0; i < formCount; i++)
             {
-                if (formNames[i] != null && formNames[i].Trim().ToLowerInvariant() == normalizedCandidate)
+                if (formNames[i] != null && Normalize(formNames[i]).ToLowerInvariant() == normalizedCandidate)
                 {
                     return true;
                 }
@@ -343,7 +449,7 @@ namespace Pharmacy
                 return;
             }
 
-            string name = ReadNonEmptyText("Введіть назву форми випуску: ", 2);
+            string name = ReadValidatedName("Введіть назву форми випуску: ", 2, 26);
             if (IsFormNameDuplicate(formNames, formCount, name))
             {
                 Console.WriteLine($"Помилка: форма випуску «{name}» уже існує в довіднику (без урахування регістру).");
@@ -422,7 +528,7 @@ namespace Pharmacy
                 Console.WriteLine("0 — повернутися до головного меню");
                 Console.Write("Ваш вибір: ");
 
-                string subChoice = (Console.ReadLine() ?? string.Empty).Trim();
+                string subChoice = Normalize(Console.ReadLine());
                 Console.WriteLine();
 
                 switch (subChoice)
@@ -457,7 +563,7 @@ namespace Pharmacy
                     ? $"Оберіть код активної форми випуску [{currentFormId}]: "
                     : "Оберіть код активної форми випуску: ";
                 Console.Write(prompt);
-                string input = (Console.ReadLine() ?? string.Empty).Trim();
+                string input = Normalize(Console.ReadLine());
 
                 if (currentFormId > 0 && input.Length == 0)
                 {
@@ -492,6 +598,7 @@ namespace Pharmacy
                 return chosenId;
             }
         }
+
         static double[,] BuildFormPrescriptionGrid(
             int[] medFormIds,
             int[] medQuantities,
@@ -503,7 +610,7 @@ namespace Pharmacy
             bool sumByAmount)
         {
             int rows = formCount;
-            int cols = 2; // 0  без рецепта, 1  за рецептом
+            int cols = 2;
             double[,] grid = new double[rows, cols];
 
             if (rows <= 0 || medCount <= 0)
@@ -676,7 +783,8 @@ namespace Pharmacy
 
             PrintPivotTableWithTotals(grid, formIds, formNames, formActive, formCount, sumByAmount);
         }
-      static void PrintMedicinesHeader()
+
+        static void PrintMedicinesHeader()
         {
             Console.WriteLine(
                 $"{"Код",4} {"Назва",-20} {"Виробник",-14} {"Форма випуску",-16} {"К-сть",6} {"Ціна",9} {"Термін(дн)",11} {"Рецепт",7}"
@@ -741,8 +849,8 @@ namespace Pharmacy
                 return;
             }
 
-            string name = ReadNonEmptyText("Введіть назву препарату: ", 2);
-            string manufacturer = ReadNonEmptyText("Введіть виробника: ", 2);
+            string name = ReadValidatedName("Введіть назву препарату: ", 2, 60);
+            string manufacturer = ReadValidatedName("Введіть виробника: ", 2, 40);
             int formId = SelectActiveFormId(dirFormIds, dirFormNames, dirFormActive, dirFormCount);
             int quantity = ReadInt("Введіть кількість на складі: ", 0, 100000);
             double price = ReadDouble("Введіть ціну (грн): ", 0.0, 1000000.0);
@@ -843,10 +951,11 @@ namespace Pharmacy
             int addedForms = 0;
             for (int i = 0; i < initialForms.Length && dirFormCount < dirFormCapacity; i++)
             {
-                if (!IsFormNameDuplicate(dirFormNames, dirFormCount, initialForms[i]))
+                string normForm = Normalize(initialForms[i]);
+                if (!IsFormNameDuplicate(dirFormNames, dirFormCount, normForm))
                 {
                     dirFormIds[dirFormCount] = dirFormNextId++;
-                    dirFormNames[dirFormCount] = initialForms[i];
+                    dirFormNames[dirFormCount] = normForm;
                     dirFormActive[dirFormCount] = true;
                     dirFormCount++;
                     addedForms++;
@@ -876,8 +985,8 @@ namespace Pharmacy
                 }
 
                 ids[count] = nextId;
-                names[count] = sampleNames[i];
-                manufacturers[count] = sampleManufacturers[i];
+                names[count] = Normalize(sampleNames[i]);
+                manufacturers[count] = Normalize(sampleManufacturers[i]);
                 formIds[count] = sampleFormIds[i];
                 quantities[count] = sampleQuantities[i];
                 prices[count] = samplePrices[i];
@@ -906,7 +1015,7 @@ namespace Pharmacy
             }
 
             Console.Write("Введіть частину назви: ");
-            string query = (Console.ReadLine() ?? string.Empty).Trim();
+            string query = Normalize(Console.ReadLine());
 
             if (query.Length == 0)
             {
@@ -920,7 +1029,7 @@ namespace Pharmacy
 
             for (int i = 0; i < count; i++)
             {
-                if (names[i].ToLowerInvariant().Contains(queryLower))
+                if (Normalize(names[i]).ToLowerInvariant().Contains(queryLower))
                 {
                     if (!headerPrinted)
                     {
@@ -1003,34 +1112,12 @@ namespace Pharmacy
             }
         }
 
-        static string ReadOptionalTextWithDefault(string prompt, string currentValue, int minLength)
-        {
-            while (true)
-            {
-                Console.Write($"{prompt} [{currentValue}]: ");
-                string input = (Console.ReadLine() ?? string.Empty).Trim();
-
-                if (input.Length == 0)
-                {
-                    return currentValue;
-                }
-
-                if (input.Length < minLength)
-                {
-                    Console.WriteLine($"Помилка: довжина має бути не менше {minLength} символів або натисніть Enter.");
-                    continue;
-                }
-
-                return input;
-            }
-        }
-
         static int ReadOptionalIntWithDefault(string prompt, int currentValue, int min, int max)
         {
             while (true)
             {
                 Console.Write($"{prompt} [{currentValue}]: ");
-                string input = (Console.ReadLine() ?? string.Empty).Trim();
+                string input = Normalize(Console.ReadLine());
 
                 if (input.Length == 0)
                 {
@@ -1053,7 +1140,7 @@ namespace Pharmacy
             while (true)
             {
                 Console.Write($"{prompt} [{currentValue:F2}]: ");
-                string input = (Console.ReadLine() ?? string.Empty).Trim().Replace(',', '.');
+                string input = Normalize(Console.ReadLine()).Replace(',', '.');
 
                 if (input.Length == 0)
                 {
@@ -1077,7 +1164,7 @@ namespace Pharmacy
             while (true)
             {
                 Console.Write($"{prompt} [{currentText}]: ");
-                string input = (Console.ReadLine() ?? string.Empty).Trim().ToLowerInvariant();
+                string input = Normalize(Console.ReadLine()).ToLowerInvariant();
 
                 if (input.Length == 0)
                 {
@@ -1122,8 +1209,8 @@ namespace Pharmacy
 
             Console.WriteLine($"Редагування запису №{ids[index]} (порожній Enter залишає поточне значення):");
 
-            names[index] = ReadOptionalTextWithDefault("Назва", names[index], 2);
-            manufacturers[index] = ReadOptionalTextWithDefault("Виробник", manufacturers[index], 2);
+            names[index] = ReadOptionalValidatedNameWithDefault("Назва", names[index], 2, 60);
+            manufacturers[index] = ReadOptionalValidatedNameWithDefault("Виробник", manufacturers[index], 2, 40);
 
             if (CountActiveForms(dirFormActive, dirFormCount) > 0)
             {
@@ -1161,7 +1248,7 @@ namespace Pharmacy
             }
 
             Console.Write($"Справді видалити запис №{ids[index]} («{names[index]}»)? (так/ні): ");
-            string confirm = (Console.ReadLine() ?? string.Empty).Trim().ToLowerInvariant();
+            string confirm = Normalize(Console.ReadLine()).ToLowerInvariant();
             if (confirm != "так")
             {
                 Console.WriteLine("Видалення скасовано.");
@@ -1269,29 +1356,13 @@ namespace Pharmacy
             Console.WriteLine($"Найбільша ціна: {maxPrice:F2} грн (запис №{maxPriceId})");
             Console.WriteLine($"Середня ціна: {averagePrice:F2} грн");
         }
-        static string ReadNonEmptyText(string prompt, int minLength)
-        {
-            while (true)
-            {
-                Console.Write(prompt);
-                string input = (Console.ReadLine() ?? string.Empty).Trim();
-
-                if (input.Length < minLength)
-                {
-                    Console.WriteLine($"Помилка: введіть текст довжиною не менше {minLength} символів.");
-                    continue;
-                }
-
-                return input;
-            }
-        }
 
         static bool ReadBool(string prompt)
         {
             while (true)
             {
                 Console.Write(prompt);
-                string input = (Console.ReadLine() ?? string.Empty).Trim().ToLowerInvariant();
+                string input = Normalize(Console.ReadLine()).ToLowerInvariant();
 
                 if (input == "так")
                 {
@@ -1356,41 +1427,22 @@ namespace Pharmacy
             Console.WriteLine($"Усього елементів: {count}");
         }
 
-        static void RemoveItemFlow(double[] values, ref int count)
+        static void ShowStatisticsFlow(double[] values, int count)
         {
-            if (count <= 0)
+            Console.WriteLine("=== Статистика значень ===");
+            if (values == null || count <= 0)
             {
-                Console.WriteLine("Масив порожній — видаляти нічого.");
+                Console.WriteLine("Набір даних порожній — статистику не сформовано.");
                 return;
             }
 
-            PrintValuesTable(values, count);
-            int number = ReadInt("Введіть номер елемента для видалення: ", 1, count);
-            int index = number - 1;
+            FindMaxValue(values, count, out double maxVal, out int maxNum);
+            CalculateStats(values, count, out double sum, out double avg);
 
-            bool removed = RemoveAt(values, ref count, index);
-            if (removed)
-            {
-                Console.WriteLine($"Елемент №{number} видалено. Залишилось елементів: {count}.");
-            }
-        }
-
-        static bool RemoveAt(double[] values, ref int count, int index)
-        {
-            if (values == null || count <= 0 || index < 0 || index >= count)
-            {
-                Console.WriteLine("Помилка: некоректний номер для видалення. Змін немає.");
-                return false;
-            }
-
-            for (int i = index; i < count - 1; i++)
-            {
-                values[i] = values[i + 1];
-            }
-
-            values[count - 1] = 0;
-            count--;
-            return true;
+            Console.WriteLine($"Кількість елементів: {count}");
+            Console.WriteLine($"Найбільше значення: {maxVal:F2} (позиція №{maxNum})");
+            Console.WriteLine($"Сума: {sum:F2}");
+            Console.WriteLine($"Середнє арифметичне: {avg:F2}");
         }
 
         static void FindMaxValue(double[] values, int count, out double maxValue, out int maxNumber)
@@ -1426,24 +1478,6 @@ namespace Pharmacy
             average = count > 0 ? sum / count : 0;
         }
 
-        static void ShowStatisticsFlow(double[] values, int count)
-        {
-            Console.WriteLine("=== Статистика значень ===");
-            if (values == null || count <= 0)
-            {
-                Console.WriteLine("Набір даних порожній — статистику не сформовано.");
-                return;
-            }
-
-            FindMaxValue(values, count, out double maxVal, out int maxNum);
-            CalculateStats(values, count, out double sum, out double avg);
-
-            Console.WriteLine($"Кількість елементів: {count}");
-            Console.WriteLine($"Найбільше значення: {maxVal:F2} (позиція №{maxNum})");
-            Console.WriteLine($"Сума: {sum:F2}");
-            Console.WriteLine($"Середнє арифметичне: {avg:F2}");
-        }
-
         static double CalculateBatchCost(int quantity, double unitPrice)
         {
             return quantity * unitPrice;
@@ -1454,7 +1488,7 @@ namespace Pharmacy
             while (true)
             {
                 Console.Write(prompt);
-                string input = (Console.ReadLine() ?? string.Empty).Trim();
+                string input = Normalize(Console.ReadLine());
 
                 if (!int.TryParse(input, NumberStyles.Integer, CultureInfo.CurrentCulture, out int value))
                 {
@@ -1477,7 +1511,7 @@ namespace Pharmacy
             while (true)
             {
                 Console.Write(prompt);
-                string input = (Console.ReadLine() ?? string.Empty).Trim().Replace(',', '.');
+                string input = Normalize(Console.ReadLine()).Replace(',', '.');
 
                 if (!double.TryParse(input, NumberStyles.Float, CultureInfo.InvariantCulture, out double value) ||
                     double.IsNaN(value) || double.IsInfinity(value))

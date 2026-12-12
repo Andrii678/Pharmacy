@@ -219,6 +219,27 @@ namespace Pharmacy
             return letterCount >= 2;
         }
 
+        static string Fit(string? value, int width)
+        {
+            if (width <= 0)
+            {
+                return string.Empty;
+            }
+
+            string safeValue = Normalize(value);
+            if (safeValue.Length <= width)
+            {
+                return safeValue.PadRight(width);
+            }
+
+            if (width == 1)
+            {
+                return "…";
+            }
+
+            return safeValue.Substring(0, width - 1) + "…";
+        }
+
         static string ReadValidatedName(string prompt, int minLength = 2, int maxLength = 60)
         {
             while (true)
@@ -411,7 +432,7 @@ namespace Pharmacy
                 return;
             }
 
-            Console.WriteLine($"{"Код",5} {"Назва форми випуску",-26} {"Статус",12}");
+            Console.WriteLine($"{"Код",5} {Fit("Назва форми випуску", 26)} {Fit("Статус", 12)}");
             Console.WriteLine(new string('-', 45));
 
             int shown = 0;
@@ -423,7 +444,7 @@ namespace Pharmacy
                 }
 
                 string statusText = formActive[i] ? "активна" : "вимкнена";
-                Console.WriteLine($"{formIds[i],5} {formNames[i],-26} {statusText,12}");
+                Console.WriteLine($"{formIds[i],5} {Fit(formNames[i], 26)} {Fit(statusText, 12)}");
                 shown++;
             }
 
@@ -658,7 +679,7 @@ namespace Pharmacy
             string[] colHeaders = { "Без рецепта", "За рецептом" };
             int lineWidth = 4 + 1 + 22 + 1 + cols * 15 + 16;
 
-            Console.Write($"{"Код",4} {"Форма випуску",-22}");
+            Console.Write($"{"Код",4} {Fit("Форма випуску", 22)}");
             for (int j = 0; j < cols; j++)
             {
                 Console.Write($"{colHeaders[j],15}");
@@ -673,13 +694,9 @@ namespace Pharmacy
             {
                 double rowTotal = 0;
                 string statusMark = formActive[i] ? "" : " (вимк.)";
-                string label = formNames[i] + statusMark;
-                if (label.Length > 22)
-                {
-                    label = label.Substring(0, 22);
-                }
+                string label = Normalize(formNames[i]) + statusMark;
 
-                Console.Write($"{formIds[i],4} {label,-22}");
+                Console.Write($"{formIds[i],4} {Fit(label, 22)}");
 
                 for (int j = 0; j < cols; j++)
                 {
@@ -710,7 +727,7 @@ namespace Pharmacy
             }
 
             Console.WriteLine(new string('-', lineWidth));
-            Console.Write($"{"",4} {"Разом по стовпцю",-22}");
+            Console.Write($"{"",4} {Fit("Разом по стовпцю", 22)}");
 
             double colTotalsSum = 0;
             for (int j = 0; j < cols; j++)
@@ -787,7 +804,7 @@ namespace Pharmacy
         static void PrintMedicinesHeader()
         {
             Console.WriteLine(
-                $"{"Код",4} {"Назва",-20} {"Виробник",-14} {"Форма випуску",-16} {"К-сть",6} {"Ціна",9} {"Термін(дн)",11} {"Рецепт",7}"
+                $"{"Код",4} {Fit("Назва", 20)} {Fit("Виробник", 14)} {Fit("Форма випуску", 16)} {"К-сть",6} {"Ціна",9} {"Термін(дн)",11} {"Рецепт",7}"
             );
             Console.WriteLine(new string('-', 94));
         }
@@ -798,7 +815,7 @@ namespace Pharmacy
         {
             string rxText = isPrescription ? "так" : "ні";
             Console.WriteLine(
-                $"{id,4} {name,-20} {manufacturer,-14} {formName,-16} {quantity,6} {price,9:F2} {shelfLifeDays,11} {rxText,7}"
+                $"{id,4} {Fit(name, 20)} {Fit(manufacturer, 14)} {Fit(formName, 16)} {quantity,6} {price,9:F2} {shelfLifeDays,11} {Fit(rxText, 7)}"
             );
         }
 

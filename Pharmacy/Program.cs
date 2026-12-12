@@ -70,7 +70,10 @@ namespace Pharmacy
                         break;
 
                     case "6":
-                        RemoveItemFlow(values, ref count);
+                        ShowPivotTableFlow(
+                            medFormIds, medQuantities, medPrices, medIsPrescription, medCount,
+                            formIds, formNames, formActive, formCount
+                        );
                         Pause();
                         break;
 
@@ -183,7 +186,7 @@ namespace Pharmacy
             Console.WriteLine("3 — таблиця продажів/видач");
             Console.WriteLine("4 — додати значення в масив");
             Console.WriteLine("5 — показати всі значення таблицею");
-            Console.WriteLine("6 — видалити значення за номером");
+            Console.WriteLine("6 — зведена таблиця (форми випуску × рецепт)");
             Console.WriteLine("7 — показати статистику");
             Console.WriteLine("8 — показати всі лікарські засоби таблицею");
             Console.WriteLine("9 — додати лікарський засіб");
@@ -487,6 +490,110 @@ namespace Pharmacy
 
                 return chosenId;
             }
+        }
+        static double[,] BuildFormPrescriptionGrid(
+            int[] medFormIds,
+            int[] medQuantities,
+            double[] medPrices,
+            bool[] medIsPrescription,
+            int medCount,
+            int[] formIds,
+            int formCount,
+            bool sumByAmount)
+        {
+            int rows = formCount;
+            int cols = 2; // 0  без рецепта, 1  за рецептом
+            double[,] grid = new double[rows, cols];
+
+            if (rows <= 0 || medCount <= 0)
+            {
+                return grid;
+            }
+
+            for (int k = 0; k < medCount; k++)
+            {
+                int row = FindFormIndexById(formIds, formCount, medFormIds[k]);
+                if (row < 0 || row >= rows)
+                {
+                    continue;
+                }
+
+                int col = medIsPrescription[k] ? 1 : 0;
+                double delta = sumByAmount ? (medPrices[k] * medQuantities[k]) : 1.0;
+                grid[row, col] += delta;
+            }
+
+            return grid;
+        }
+
+        static void ShowPivotTableFlow(
+            int[] medFormIds,
+            int[] medQuantities,
+            double[] medPrices,
+            bool[] medIsPrescription,
+            int medCount,
+            int[] formIds,
+            string[] formNames,
+            bool[] formActive,
+            int formCount)
+        {
+            if (formCount <= 0)
+            {
+                Console.WriteLine("Довідник форм випуску порожній. Спочатку додайте хоча б одну форму випуску (пункт 16 або 10).");
+                return;
+            }
+
+            if (medCount <= 0)
+            {
+                Console.WriteLine("Сховище лікарських засобів порожнє — у сітці будуть нульові значення.");
+            }
+
+            Console.WriteLine("Оберіть режим зведення:");
+            Console.WriteLine("  1 — кількість позицій (записів)");
+            Console.WriteLine("  2 — сума вартості (ціна × кількість, грн)");
+            int mode = ReadInt("Ваш вибір (1 або 2): ", 1, 2);
+            bool sumByAmount = (mode == 2);
+
+            Console.WriteLine();
+            double[,] grid = BuildFormPrescriptionGrid(
+                medFormIds, medQuantities, medPrices, medIsPrescription, medCount,
+                formIds, formCount, sumByAmount
+            );
+
+            Console.WriteLine(sumByAmount
+                ? "=== Сітка зведеної таблиці: сума вартості (ціна × к-сть), грн ==="
+                : "=== Сітка зведеної таблиці: кількість позицій (записів) ===");
+            Console.WriteLine($"{"Код",4} {"Форма випуску",-22} {"Без рецепта",15} {"За рецептом",15}");
+            Console.WriteLine(new string('-', 58));
+
+            int rows = grid.GetLength(0);
+            int cols = grid.GetLength(1);
+
+            for (int i = 0; i < rows; i++)
+            {
+                string statusMark = formActive[i] ? "" : " (вимк.)";
+                string label = formNames[i] + statusMark;
+                if (label.Length > 22)
+                {
+                    label = label.Substring(0, 22);
+                }
+
+                Console.Write($"{formIds[i],4} {label,-22}");
+                for (int j = 0; j < cols; j++)
+                {
+                    if (sumByAmount)
+                    {
+                        Console.Write($"{grid[i, j],15:F2}");
+                    }
+                    else
+                    {
+                        Console.Write($"{(int)Math.Round(grid[i, j]),15}");
+                    }
+                }
+                Console.WriteLine();
+            }
+
+            Console.WriteLine(new string('-', 58));
         }
         static void PrintMedicinesHeader()
         {
@@ -1080,8 +1187,7 @@ namespace Pharmacy
             Console.WriteLine($"Найменша ціна: {minPrice:F2} грн (запис №{minPriceId})");
             Console.WriteLine($"Найбільша ціна: {maxPrice:F2} грн (запис №{maxPriceId})");
             Console.WriteLine($"Середня ціна: {averagePrice:F2} грн");
-        }
-        static string ReadNonEmptyText(string prompt, int minLength)
+        }   static string ReadNonEmptyText(string prompt, int minLength)
         {
             while (true)
             {

@@ -83,7 +83,8 @@ namespace Pharmacy
                         PrintMedicinesTable(
                             medIds, medNames, medManufacturers, medFormIds,
                             medQuantities, medPrices, medShelfLifeDays, medIsPrescription,
-                            medCount
+                            medCount,
+                            formIds, formNames, formCount
                         );
                         Pause();
                         break;
@@ -92,7 +93,8 @@ namespace Pharmacy
                         AddMedicineFlow(
                             medIds, medNames, medManufacturers, medFormIds,
                             medQuantities, medPrices, medShelfLifeDays, medIsPrescription,
-                            ref medCount, ref medNextId, Capacity
+                            ref medCount, ref medNextId, Capacity,
+                            formIds, formNames, formActive, formCount
                         );
                         Pause();
                         break;
@@ -101,7 +103,8 @@ namespace Pharmacy
                         SeedMedicines(
                             medIds, medNames, medManufacturers, medFormIds,
                             medQuantities, medPrices, medShelfLifeDays, medIsPrescription,
-                            ref medCount, ref medNextId, Capacity
+                            ref medCount, ref medNextId, Capacity,
+                            formIds, formNames, formActive, ref formCount, ref formNextId, FormCapacity
                         );
                         Pause();
                         break;
@@ -110,7 +113,8 @@ namespace Pharmacy
                         SearchMedicinesByName(
                             medIds, medNames, medManufacturers, medFormIds,
                             medQuantities, medPrices, medShelfLifeDays, medIsPrescription,
-                            medCount
+                            medCount,
+                            formIds, formNames, formCount
                         );
                         Pause();
                         break;
@@ -119,7 +123,8 @@ namespace Pharmacy
                         SearchMedicinesByPriceRange(
                             medIds, medNames, medManufacturers, medFormIds,
                             medQuantities, medPrices, medShelfLifeDays, medIsPrescription,
-                            medCount
+                            medCount,
+                            formIds, formNames, formCount
                         );
                         Pause();
                         break;
@@ -128,7 +133,8 @@ namespace Pharmacy
                         EditMedicineFlow(
                             medIds, medNames, medManufacturers, medFormIds,
                             medQuantities, medPrices, medShelfLifeDays, medIsPrescription,
-                            medCount
+                            medCount,
+                            formIds, formNames, formActive, formCount
                         );
                         Pause();
                         break;
@@ -137,7 +143,8 @@ namespace Pharmacy
                         DeleteMedicineFlow(
                             medIds, medNames, medManufacturers, medFormIds,
                             medQuantities, medPrices, medShelfLifeDays, medIsPrescription,
-                            ref medCount
+                            ref medCount,
+                            formIds, formNames, formCount
                         );
                         Pause();
                         break;
@@ -180,7 +187,7 @@ namespace Pharmacy
             Console.WriteLine("7 — показати статистику");
             Console.WriteLine("8 — показати всі лікарські засоби таблицею");
             Console.WriteLine("9 — додати лікарський засіб");
-            Console.WriteLine("10 — заповнити лікарські засоби тестовими даними");
+            Console.WriteLine("10 — заповнити тестовими даними (довідник і ліки)");
             Console.WriteLine("11 — пошук ліків за частиною назви");
             Console.WriteLine("12 — пошук ліків за діапазоном ціни");
             Console.WriteLine("13 — змінити лікарський засіб за кодом");
@@ -266,9 +273,28 @@ namespace Pharmacy
             return false;
         }
 
-        static void PrintFormsTable(int[] formIds, string[] formNames, bool[] formActive, int formCount)
+        static int CountActiveForms(bool[] formActive, int formCount)
         {
-            Console.WriteLine("=== Довідник форм випуску ===");
+            if (formActive == null || formCount <= 0)
+            {
+                return 0;
+            }
+
+            int active = 0;
+            for (int i = 0; i < formCount; i++)
+            {
+                if (formActive[i])
+                {
+                    active++;
+                }
+            }
+
+            return active;
+        }
+
+        static void PrintFormsTable(int[] formIds, string[] formNames, bool[] formActive, int formCount, bool onlyActive = false)
+        {
+            Console.WriteLine(onlyActive ? "=== Активні форми випуску ===" : "=== Довідник форм випуску ===");
             if (formIds == null || formCount <= 0)
             {
                 Console.WriteLine("Довідник форм випуску порожній.");
@@ -278,14 +304,25 @@ namespace Pharmacy
             Console.WriteLine($"{"Код",5} {"Назва форми випуску",-26} {"Статус",12}");
             Console.WriteLine(new string('-', 45));
 
+            int shown = 0;
             for (int i = 0; i < formCount; i++)
             {
+                if (onlyActive && !formActive[i])
+                {
+                    continue;
+                }
+
                 string statusText = formActive[i] ? "активна" : "вимкнена";
                 Console.WriteLine($"{formIds[i],5} {formNames[i],-26} {statusText,12}");
+                shown++;
             }
 
+            if (shown == 0)
+            {
+                Console.WriteLine("Немає позицій, які відповідають умові.");
+            }
             Console.WriteLine(new string('-', 45));
-            Console.WriteLine($"Усього позицій у довіднику: {formCount}");
+            Console.WriteLine($"Показано позицій: {shown} із {formCount}.");
         }
 
         static void AddFormFlow(
@@ -333,7 +370,7 @@ namespace Pharmacy
                 return;
             }
 
-            PrintFormsTable(formIds, formNames, formActive, formCount);
+            PrintFormsTable(formIds, formNames, formActive, formCount, onlyActive: false);
             int targetId = ReadInt("Введіть код форми випуску для перемикання активності: ", 1, int.MaxValue);
             int index = FindFormIndexById(formIds, formCount, targetId);
 
@@ -387,7 +424,7 @@ namespace Pharmacy
                 switch (subChoice)
                 {
                     case "1":
-                        PrintFormsTable(formIds, formNames, formActive, formCount);
+                        PrintFormsTable(formIds, formNames, formActive, formCount, onlyActive: false);
                         break;
                     case "2":
                         AddFormFlow(formIds, formNames, formActive, ref formCount, ref formNextId, formCapacity);
@@ -405,21 +442,67 @@ namespace Pharmacy
                 Console.WriteLine();
             }
         }
+
+        static int SelectActiveFormId(int[] formIds, string[] formNames, bool[] formActive, int formCount, int currentFormId = -1)
+        {
+            PrintFormsTable(formIds, formNames, formActive, formCount, onlyActive: true);
+
+            while (true)
+            {
+                string prompt = currentFormId > 0
+                    ? $"Оберіть код активної форми випуску [{currentFormId}]: "
+                    : "Оберіть код активної форми випуску: ";
+                Console.Write(prompt);
+                string input = (Console.ReadLine() ?? string.Empty).Trim();
+
+                if (currentFormId > 0 && input.Length == 0)
+                {
+                    int currentIdx = FindFormIndexById(formIds, formCount, currentFormId);
+                    if (currentIdx >= 0 && formActive[currentIdx])
+                    {
+                        return currentFormId;
+                    }
+                    Console.WriteLine("Поточна форма випуску вимкнена — оберіть іншу активну позицію.");
+                    continue;
+                }
+
+                if (!int.TryParse(input, NumberStyles.Integer, CultureInfo.CurrentCulture, out int chosenId))
+                {
+                    Console.WriteLine("Помилка: введіть цілий числовий код зі списку.");
+                    continue;
+                }
+
+                int idx = FindFormIndexById(formIds, formCount, chosenId);
+                if (idx == -1)
+                {
+                    Console.WriteLine("Помилка: форми випуску з таким кодом не існує.");
+                    continue;
+                }
+
+                if (!formActive[idx])
+                {
+                    Console.WriteLine("Помилка: ця форма випуску вимкнена. Оберіть активну позицію.");
+                    continue;
+                }
+
+                return chosenId;
+            }
+        }
         static void PrintMedicinesHeader()
         {
             Console.WriteLine(
-                $"{"Код",4} {"Назва",-22} {"Виробник",-16} {"Форма",6} {"К-сть",6} {"Ціна",9} {"Термін(дн)",11} {"Рецепт",7}"
+                $"{"Код",4} {"Назва",-20} {"Виробник",-14} {"Форма випуску",-16} {"К-сть",6} {"Ціна",9} {"Термін(дн)",11} {"Рецепт",7}"
             );
-            Console.WriteLine(new string('-', 87));
+            Console.WriteLine(new string('-', 94));
         }
 
         static void PrintMedicineRow(
-            int id, string name, string manufacturer, int formId,
+            int id, string name, string manufacturer, string formName,
             int quantity, double price, int shelfLifeDays, bool isPrescription)
         {
             string rxText = isPrescription ? "так" : "ні";
             Console.WriteLine(
-                $"{id,4} {name,-22} {manufacturer,-16} {formId,6} {quantity,6} {price,9:F2} {shelfLifeDays,11} {rxText,7}"
+                $"{id,4} {name,-20} {manufacturer,-14} {formName,-16} {quantity,6} {price,9:F2} {shelfLifeDays,11} {rxText,7}"
             );
         }
 
@@ -452,7 +535,11 @@ namespace Pharmacy
             bool[] isPrescription,
             ref int count,
             ref int nextId,
-            int capacity)
+            int capacity,
+            int[] dirFormIds,
+            string[] dirFormNames,
+            bool[] dirFormActive,
+            int dirFormCount)
         {
             if (count >= capacity)
             {
@@ -460,9 +547,15 @@ namespace Pharmacy
                 return;
             }
 
+            if (CountActiveForms(dirFormActive, dirFormCount) == 0)
+            {
+                Console.WriteLine("У довіднику немає активних форм випуску. Спочатку додайте форму випуску в пункті меню 16.");
+                return;
+            }
+
             string name = ReadNonEmptyText("Введіть назву препарату: ", 2);
             string manufacturer = ReadNonEmptyText("Введіть виробника: ", 2);
-            int formId = ReadInt("Введіть код форми випуску (1–50): ", 1, 50);
+            int formId = SelectActiveFormId(dirFormIds, dirFormNames, dirFormActive, dirFormCount);
             int quantity = ReadInt("Введіть кількість на складі: ", 0, 100000);
             double price = ReadDouble("Введіть ціну (грн): ", 0.0, 1000000.0);
             int shelfLife = ReadInt("Введіть термін придатності (днів): ", 0, 3650);
@@ -492,7 +585,10 @@ namespace Pharmacy
             double[] prices,
             int[] shelfLifeDays,
             bool[] isPrescription,
-            int count)
+            int count,
+            int[] dirFormIds,
+            string[] dirFormNames,
+            int dirFormCount)
         {
             Console.WriteLine("=== Реєстр лікарських засобів ===");
             if (ids == null || count <= 0)
@@ -505,13 +601,14 @@ namespace Pharmacy
 
             for (int i = 0; i < count; i++)
             {
+                string formName = GetFormNameById(dirFormIds, dirFormNames, dirFormCount, formIds[i]);
                 PrintMedicineRow(
-                    ids[i], names[i], manufacturers[i], formIds[i],
+                    ids[i], names[i], manufacturers[i], formName,
                     quantities[i], prices[i], shelfLifeDays[i], isPrescription[i]
                 );
             }
 
-            Console.WriteLine(new string('-', 87));
+            Console.WriteLine(new string('-', 94));
             int expiringCount = CountExpiringWithinDays(shelfLifeDays, count, 30);
             Console.WriteLine($"Записів: {count}. Ліків із терміном придатності до 30 днів: {expiringCount}.");
         }
@@ -546,11 +643,36 @@ namespace Pharmacy
             bool[] isPrescription,
             ref int count,
             ref int nextId,
-            int capacity)
+            int capacity,
+            int[] dirFormIds,
+            string[] dirFormNames,
+            bool[] dirFormActive,
+            ref int dirFormCount,
+            ref int dirFormNextId,
+            int dirFormCapacity)
         {
+            string[] initialForms = { "Таблетки", "Капсули", "Сироп", "Краплі", "Мазь" };
+            int addedForms = 0;
+            for (int i = 0; i < initialForms.Length && dirFormCount < dirFormCapacity; i++)
+            {
+                if (!IsFormNameDuplicate(dirFormNames, dirFormCount, initialForms[i]))
+                {
+                    dirFormIds[dirFormCount] = dirFormNextId++;
+                    dirFormNames[dirFormCount] = initialForms[i];
+                    dirFormActive[dirFormCount] = true;
+                    dirFormCount++;
+                    addedForms++;
+                }
+            }
+
+            int tabletId = dirFormCount >= 1 ? dirFormIds[0] : 1;
+            int capsuleId = dirFormCount >= 2 ? dirFormIds[1] : tabletId;
+            int syrupId = dirFormCount >= 3 ? dirFormIds[2] : tabletId;
+            int dropsId = dirFormCount >= 4 ? dirFormIds[3] : tabletId;
+
             string[] sampleNames = { "Парацетамол", "Ібупрофен", "Но-шпа", "Активоване вугілля", "Амоксицилін", "Корвалол" };
             string[] sampleManufacturers = { "Дарниця", "Фармак", "Sanofi", "Лубнифарм", "Артеріум", "Фармак" };
-            int[] sampleFormIds = { 1, 1, 1, 2, 3, 4 };
+            int[] sampleFormIds = { tabletId, tabletId, tabletId, capsuleId, syrupId, dropsId };
             int[] sampleQuantities = { 50, 35, 20, 120, 15, 40 };
             double[] samplePrices = { 45.50, 92.00, 148.30, 24.00, 185.00, 63.40 };
             int[] sampleShelfLife = { 18, 180, 365, 730, 12, 25 };
@@ -579,13 +701,14 @@ namespace Pharmacy
                 added++;
             }
 
-            Console.WriteLine($"Додано тестових записів: {added}. Усього записів: {count}.");
+            Console.WriteLine($"Додано позицій у довідник: {addedForms}. Додано тестових записів: {added}. Усього записів: {count}.");
         }
 
         static void SearchMedicinesByName(
             int[] ids, string[] names, string[] manufacturers, int[] formIds,
             int[] quantities, double[] prices, int[] shelfLifeDays, bool[] isPrescription,
-            int count)
+            int count,
+            int[] dirFormIds, string[] dirFormNames, int dirFormCount)
         {
             Console.WriteLine("=== Пошук ліків за частиною назви ===");
             if (count <= 0)
@@ -603,12 +726,13 @@ namespace Pharmacy
                 return;
             }
 
+            string queryLower = query.ToLowerInvariant();
             int foundCount = 0;
             bool headerPrinted = false;
 
             for (int i = 0; i < count; i++)
             {
-                if (names[i].Contains(query))
+                if (names[i].ToLowerInvariant().Contains(queryLower))
                 {
                     if (!headerPrinted)
                     {
@@ -616,8 +740,9 @@ namespace Pharmacy
                         headerPrinted = true;
                     }
 
+                    string formName = GetFormNameById(dirFormIds, dirFormNames, dirFormCount, formIds[i]);
                     PrintMedicineRow(
-                        ids[i], names[i], manufacturers[i], formIds[i],
+                        ids[i], names[i], manufacturers[i], formName,
                         quantities[i], prices[i], shelfLifeDays[i], isPrescription[i]
                     );
                     foundCount++;
@@ -630,7 +755,7 @@ namespace Pharmacy
             }
             else
             {
-                Console.WriteLine(new string('-', 87));
+                Console.WriteLine(new string('-', 94));
                 Console.WriteLine($"Знайдено записів: {foundCount}.");
             }
         }
@@ -638,7 +763,8 @@ namespace Pharmacy
         static void SearchMedicinesByPriceRange(
             int[] ids, string[] names, string[] manufacturers, int[] formIds,
             int[] quantities, double[] prices, int[] shelfLifeDays, bool[] isPrescription,
-            int count)
+            int count,
+            int[] dirFormIds, string[] dirFormNames, int dirFormCount)
         {
             Console.WriteLine("=== Пошук ліків за діапазоном ціни ===");
             if (count <= 0)
@@ -669,8 +795,9 @@ namespace Pharmacy
                         headerPrinted = true;
                     }
 
+                    string formName = GetFormNameById(dirFormIds, dirFormNames, dirFormCount, formIds[i]);
                     PrintMedicineRow(
-                        ids[i], names[i], manufacturers[i], formIds[i],
+                        ids[i], names[i], manufacturers[i], formName,
                         quantities[i], prices[i], shelfLifeDays[i], isPrescription[i]
                     );
                     foundCount++;
@@ -683,7 +810,7 @@ namespace Pharmacy
             }
             else
             {
-                Console.WriteLine(new string('-', 87));
+                Console.WriteLine(new string('-', 94));
                 Console.WriteLine($"Знайдено записів: {foundCount}.");
             }
         }
@@ -786,7 +913,8 @@ namespace Pharmacy
         static void EditMedicineFlow(
             int[] ids, string[] names, string[] manufacturers, int[] formIds,
             int[] quantities, double[] prices, int[] shelfLifeDays, bool[] isPrescription,
-            int count)
+            int count,
+            int[] dirFormIds, string[] dirFormNames, bool[] dirFormActive, int dirFormCount)
         {
             Console.WriteLine("=== Зміна лікарського засобу ===");
             if (count <= 0)
@@ -808,7 +936,12 @@ namespace Pharmacy
 
             names[index] = ReadOptionalTextWithDefault("Назва", names[index], 2);
             manufacturers[index] = ReadOptionalTextWithDefault("Виробник", manufacturers[index], 2);
-            formIds[index] = ReadOptionalIntWithDefault("Код форми випуску", formIds[index], 1, 50);
+
+            if (CountActiveForms(dirFormActive, dirFormCount) > 0)
+            {
+                formIds[index] = SelectActiveFormId(dirFormIds, dirFormNames, dirFormActive, dirFormCount, formIds[index]);
+            }
+
             quantities[index] = ReadOptionalIntWithDefault("Кількість на складі", quantities[index], 0, 100000);
             prices[index] = ReadOptionalDoubleWithDefault("Ціна (грн)", prices[index], 0.0, 1000000.0);
             shelfLifeDays[index] = ReadOptionalIntWithDefault("Термін придатності (днів)", shelfLifeDays[index], 0, 3650);
@@ -820,7 +953,8 @@ namespace Pharmacy
         static void DeleteMedicineFlow(
             int[] ids, string[] names, string[] manufacturers, int[] formIds,
             int[] quantities, double[] prices, int[] shelfLifeDays, bool[] isPrescription,
-            ref int count)
+            ref int count,
+            int[] dirFormIds, string[] dirFormNames, int dirFormCount)
         {
             Console.WriteLine("=== Видалення лікарського засобу ===");
             if (count <= 0)

@@ -7,6 +7,8 @@ namespace Pharmacy
 {
     internal class Program
     {
+        const string CsvSeparator = ";";
+
         static void Main(string[] args)
         {
             Console.OutputEncoding = Encoding.UTF8;
@@ -24,6 +26,7 @@ namespace Pharmacy
             double[] medPrices = new double[Capacity];
             int[] medShelfLifeDays = new int[Capacity];
             bool[] medIsPrescription = new bool[Capacity];
+            DateTime[] medCreatedDates = new DateTime[Capacity];
 
             int medCount = 0;
             int medNextId = 1;
@@ -53,12 +56,14 @@ namespace Pharmacy
             string formsPath = PathTo("forms.txt");
             string usersPath = PathTo("users.txt");
             string medsPath = PathTo("medicines.txt");
+            string csvPath = PathTo("medicines.csv");
             bool hasUnsavedChanges = false;
 
             Console.WriteLine("Повні шляхи до файлів даних:");
             Console.WriteLine($"  Довідник форм випуску: {formsPath}");
             Console.WriteLine($"  Користувачі:            {usersPath}");
             Console.WriteLine($"  Лікарські засоби:       {medsPath}");
+            Console.WriteLine($"  Експорт/імпорт CSV:     {csvPath}");
             Console.WriteLine();
 
             LoadAllData(
@@ -66,7 +71,8 @@ namespace Pharmacy
                 usersPath, userIds, userLogins, userPasswordHashes, userFullNames, userRoles, userActive,
                 ref userCount, ref userNextId, UserCapacity,
                 medsPath, medIds, medNames, medManufacturers, medFormIds,
-                medQuantities, medPrices, medShelfLifeDays, medIsPrescription, ref medCount, ref medNextId, Capacity,
+                medQuantities, medPrices, medShelfLifeDays, medIsPrescription, medCreatedDates,
+                ref medCount, ref medNextId, Capacity,
                 ref hasUnsavedChanges
             );
             Console.WriteLine();
@@ -110,7 +116,7 @@ namespace Pharmacy
                                 formsPath, formIds, formNames, formActive, formCount,
                                 usersPath, userIds, userLogins, userPasswordHashes, userFullNames, userRoles, userActive, userCount,
                                 medsPath, medIds, medNames, medManufacturers, medFormIds,
-                                medQuantities, medPrices, medShelfLifeDays, medIsPrescription, medCount,
+                                medQuantities, medPrices, medShelfLifeDays, medIsPrescription, medCreatedDates, medCount,
                                 ref hasUnsavedChanges
                             );
                             appRunning = false;
@@ -178,7 +184,7 @@ namespace Pharmacy
                                 formsPath, formIds, formNames, formActive, formCount,
                                 usersPath, userIds, userLogins, userPasswordHashes, userFullNames, userRoles, userActive, userCount,
                                 medsPath, medIds, medNames, medManufacturers, medFormIds,
-                                medQuantities, medPrices, medShelfLifeDays, medIsPrescription, medCount,
+                                medQuantities, medPrices, medShelfLifeDays, medIsPrescription, medCreatedDates, medCount,
                                 currentRole, ref hasUnsavedChanges
                             );
                             Pause();
@@ -190,26 +196,36 @@ namespace Pharmacy
                                 usersPath, userIds, userLogins, userPasswordHashes, userFullNames, userRoles, userActive,
                                 ref userCount, ref userNextId, UserCapacity,
                                 medsPath, medIds, medNames, medManufacturers, medFormIds,
-                                medQuantities, medPrices, medShelfLifeDays, medIsPrescription, ref medCount, ref medNextId, Capacity,
+                                medQuantities, medPrices, medShelfLifeDays, medIsPrescription, medCreatedDates,
+                                ref medCount, ref medNextId, Capacity,
                                 currentRole, ref hasUnsavedChanges
                             );
                             Pause();
                             break;
 
                         case "9":
+                            ExportMedicinesCsvFlow(
+                                csvPath, medIds, medNames, medManufacturers, medFormIds,
+                                medQuantities, medPrices, medShelfLifeDays, medIsPrescription, medCreatedDates, medCount,
+                                formIds, formNames, formCount, currentRole
+                            );
+                            Pause();
+                            break;
+
+                        case "10":
                             AddMedicineFlow(
                                 medIds, medNames, medManufacturers, medFormIds,
-                                medQuantities, medPrices, medShelfLifeDays, medIsPrescription,
+                                medQuantities, medPrices, medShelfLifeDays, medIsPrescription, medCreatedDates,
                                 ref medCount, ref medNextId, Capacity,
                                 formIds, formNames, formActive, formCount, currentRole, ref hasUnsavedChanges
                             );
                             Pause();
                             break;
 
-                        case "10":
+                        case "11":
                             SeedMedicines(
                                 medIds, medNames, medManufacturers, medFormIds,
-                                medQuantities, medPrices, medShelfLifeDays, medIsPrescription,
+                                medQuantities, medPrices, medShelfLifeDays, medIsPrescription, medCreatedDates,
                                 ref medCount, ref medNextId, Capacity,
                                 formIds, formNames, formActive, ref formCount, ref formNextId, FormCapacity,
                                 currentRole, ref hasUnsavedChanges
@@ -217,20 +233,10 @@ namespace Pharmacy
                             Pause();
                             break;
 
-                        case "11":
+                        case "12":
                             SearchMedicinesByName(
                                 medIds, medNames, medManufacturers, medFormIds,
-                                medQuantities, medPrices, medShelfLifeDays, medIsPrescription,
-                                medCount,
-                                formIds, formNames, formCount, currentRole
-                            );
-                            Pause();
-                            break;
-
-                        case "12":
-                            SearchMedicinesByPriceRange(
-                                medIds, medNames, medManufacturers, medFormIds,
-                                medQuantities, medPrices, medShelfLifeDays, medIsPrescription,
+                                medQuantities, medPrices, medShelfLifeDays, medIsPrescription, medCreatedDates,
                                 medCount,
                                 formIds, formNames, formCount, currentRole
                             );
@@ -238,31 +244,41 @@ namespace Pharmacy
                             break;
 
                         case "13":
+                            SearchMedicinesByPriceRange(
+                                medIds, medNames, medManufacturers, medFormIds,
+                                medQuantities, medPrices, medShelfLifeDays, medIsPrescription, medCreatedDates,
+                                medCount,
+                                formIds, formNames, formCount, currentRole
+                            );
+                            Pause();
+                            break;
+
+                        case "14":
                             EditMedicineFlow(
                                 medIds, medNames, medManufacturers, medFormIds,
-                                medQuantities, medPrices, medShelfLifeDays, medIsPrescription,
+                                medQuantities, medPrices, medShelfLifeDays, medIsPrescription, medCreatedDates,
                                 medCount,
                                 formIds, formNames, formActive, formCount, currentRole, ref hasUnsavedChanges
                             );
                             Pause();
                             break;
 
-                        case "14":
+                        case "15":
                             DeleteMedicineFlow(
                                 medIds, medNames, medManufacturers, medFormIds,
-                                medQuantities, medPrices, medShelfLifeDays, medIsPrescription,
+                                medQuantities, medPrices, medShelfLifeDays, medIsPrescription, medCreatedDates,
                                 ref medCount,
                                 formIds, formNames, formCount, currentRole, ref hasUnsavedChanges
                             );
                             Pause();
                             break;
 
-                        case "15":
+                        case "16":
                             ShowMedicinesSummaryFlow(medIds, medPrices, medShelfLifeDays, medCount, currentRole);
                             Pause();
                             break;
 
-                        case "16":
+                        case "17":
                             ManageFormsMenuFlow(
                                 formIds, formNames, formActive, ref formCount, ref formNextId, FormCapacity,
                                 medFormIds, medCount, currentRole, ref hasUnsavedChanges
@@ -270,12 +286,12 @@ namespace Pharmacy
                             Pause();
                             break;
 
-                        case "17":
+                        case "18":
                             RunCharCodeResearch(currentRole);
                             Pause();
                             break;
 
-                        case "18":
+                        case "19":
                             ChangePasswordFlow(userLogins, userPasswordHashes, currentUserIndex, currentRole, ref hasUnsavedChanges);
                             Pause();
                             break;
@@ -286,7 +302,7 @@ namespace Pharmacy
                                 formsPath, formIds, formNames, formActive, formCount,
                                 usersPath, userIds, userLogins, userPasswordHashes, userFullNames, userRoles, userActive, userCount,
                                 medsPath, medIds, medNames, medManufacturers, medFormIds,
-                                medQuantities, medPrices, medShelfLifeDays, medIsPrescription, medCount,
+                                medQuantities, medPrices, medShelfLifeDays, medIsPrescription, medCreatedDates, medCount,
                                 ref hasUnsavedChanges
                             );
                             running = false;
@@ -300,7 +316,7 @@ namespace Pharmacy
                                 formsPath, formIds, formNames, formActive, formCount,
                                 usersPath, userIds, userLogins, userPasswordHashes, userFullNames, userRoles, userActive, userCount,
                                 medsPath, medIds, medNames, medManufacturers, medFormIds,
-                                medQuantities, medPrices, medShelfLifeDays, medIsPrescription, medCount,
+                                medQuantities, medPrices, medShelfLifeDays, medIsPrescription, medCreatedDates, medCount,
                                 ref hasUnsavedChanges
                             );
                             running = false;
@@ -317,6 +333,94 @@ namespace Pharmacy
             }
         }
 
+        static string EscapeCsv(string? value)
+        {
+            if (value == null)
+            {
+                return string.Empty;
+            }
+
+            bool needQuotes = value.Contains(CsvSeparator) ||
+                              value.Contains("\"") ||
+                              value.Contains("\n") ||
+                              value.Contains("\r");
+
+            if (!needQuotes)
+            {
+                return value;
+            }
+
+            return "\"" + value.Replace("\"", "\"\"") + "\"";
+        }
+
+        static void ExportMedicinesCsvFlow(
+            string path,
+            int[] ids,
+            string[] names,
+            string[] manufacturers,
+            int[] formIds,
+            int[] quantities,
+            double[] prices,
+            int[] shelfLifeDays,
+            bool[] isPrescription,
+            DateTime[] createdDates,
+            int count,
+            int[] dirFormIds,
+            string[] dirFormNames,
+            int dirFormCount,
+            string currentRole)
+        {
+            if (!RequireAdmin(currentRole, "експорт даних у CSV"))
+            {
+                return;
+            }
+
+            string[] lines = new string[count + 1];
+            lines[0] = string.Join(CsvSeparator,
+                "Код",
+                "Назва",
+                "Виробник",
+                "КодФорми",
+                "ФормаВипуску",
+                "Кількість",
+                "Ціна",
+                "ТермінПридатностіДнів",
+                "ЗаРецептом",
+                "ДатаОбліку"
+            );
+
+            for (int i = 0; i < count; i++)
+            {
+                string formName = GetFormNameById(dirFormIds, dirFormNames, dirFormCount, formIds[i]);
+                DateTime dateValue = createdDates[i] == default ? DateTime.Today : createdDates[i];
+
+                lines[i + 1] = string.Join(CsvSeparator,
+                    ids[i].ToString(CultureInfo.InvariantCulture),
+                    EscapeCsv(names[i]),
+                    EscapeCsv(manufacturers[i]),
+                    formIds[i].ToString(CultureInfo.InvariantCulture),
+                    EscapeCsv(formName),
+                    quantities[i].ToString(CultureInfo.InvariantCulture),
+                    prices[i].ToString("F2", CultureInfo.InvariantCulture),
+                    shelfLifeDays[i].ToString(CultureInfo.InvariantCulture),
+                    isPrescription[i] ? "1" : "0",
+                    dateValue.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture)
+                );
+            }
+
+            try
+            {
+                File.WriteAllLines(path, lines, Encoding.UTF8);
+                Console.WriteLine($"Вивантажено записів у CSV: {count}");
+                Console.WriteLine($"Файл: {path}");
+            }
+            catch (IOException ex)
+            {
+                Console.WriteLine($"Не вдалося записати CSV: {ex.Message}");
+                Console.WriteLine("Можливо, файл відкритий в Excel або LibreOffice.");
+            }
+        }
+
         static string PathTo(string name)
         {
             return Path.Combine(AppContext.BaseDirectory, name);
@@ -328,7 +432,7 @@ namespace Pharmacy
             string usersPath, int[] userIds, string[] userLogins, int[] userPasswordHashes, string[] userFullNames,
             string[] userRoles, bool[] userActive, int userCount,
             string medsPath, int[] medIds, string[] medNames, string[] medManufacturers, int[] medFormIds,
-            int[] medQuantities, double[] medPrices, int[] medShelfLifeDays, bool[] medIsPrescription, int medCount,
+            int[] medQuantities, double[] medPrices, int[] medShelfLifeDays, bool[] medIsPrescription, DateTime[] medCreatedDates, int medCount,
             ref bool hasUnsavedChanges)
         {
             if (!unsaved)
@@ -345,7 +449,7 @@ namespace Pharmacy
                     usersPath, userIds, userLogins, userPasswordHashes, userFullNames,
                     userRoles, userActive, userCount,
                     medsPath, medIds, medNames, medManufacturers, medFormIds,
-                    medQuantities, medPrices, medShelfLifeDays, medIsPrescription, medCount,
+                    medQuantities, medPrices, medShelfLifeDays, medIsPrescription, medCreatedDates, medCount,
                     ref hasUnsavedChanges
                 );
             }
@@ -603,7 +707,8 @@ namespace Pharmacy
             int quantity,
             double price,
             int shelfLifeDays,
-            bool isPrescription)
+            bool isPrescription,
+            DateTime createdDate)
         {
             return id + ";" +
                    Normalize(name).Replace(";", ",") + ";" +
@@ -612,7 +717,8 @@ namespace Pharmacy
                    quantity + ";" +
                    price.ToString("F2", CultureInfo.InvariantCulture) + ";" +
                    shelfLifeDays + ";" +
-                   (isPrescription ? "1" : "0");
+                   (isPrescription ? "1" : "0") + ";" +
+                   createdDate.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture);
         }
 
         static void SaveMedicines(
@@ -625,14 +731,16 @@ namespace Pharmacy
             double[] prices,
             int[] shelfLifeDays,
             bool[] isPrescription,
+            DateTime[] createdDates,
             int count)
         {
             string[] lines = new string[count];
             for (int i = 0; i < count; i++)
             {
+                DateTime dateValue = createdDates[i] == default ? DateTime.Today : createdDates[i];
                 lines[i] = MedicineToLine(
                     ids[i], names[i], manufacturers[i], formIds[i],
-                    quantities[i], prices[i], shelfLifeDays[i], isPrescription[i]
+                    quantities[i], prices[i], shelfLifeDays[i], isPrescription[i], dateValue
                 );
             }
 
@@ -649,6 +757,7 @@ namespace Pharmacy
             double[] prices,
             int[] shelfLifeDays,
             bool[] isPrescription,
+            DateTime[] createdDates,
             ref int count,
             ref int nextId,
             int capacity,
@@ -678,7 +787,7 @@ namespace Pharmacy
                 }
 
                 string[] parts = lines[i].Split(';');
-                if (parts.Length != 8)
+                if (parts.Length != 8 && parts.Length != 9)
                 {
                     continue;
                 }
@@ -734,6 +843,20 @@ namespace Pharmacy
                     continue;
                 }
 
+                DateTime dateValue = DateTime.Today;
+                if (parts.Length == 9 && parts[8].Trim().Length > 0)
+                {
+                    if (!DateTime.TryParseExact(
+                            parts[8].Trim(),
+                            "dd.MM.yyyy",
+                            CultureInfo.InvariantCulture,
+                            DateTimeStyles.None,
+                            out dateValue))
+                    {
+                        continue;
+                    }
+                }
+
                 ids[count] = id;
                 names[count] = name;
                 manufacturers[count] = manufacturer;
@@ -742,6 +865,7 @@ namespace Pharmacy
                 prices[count] = price;
                 shelfLifeDays[count] = shelfLife;
                 isPrescription[count] = isRx;
+                createdDates[count] = dateValue;
                 count++;
 
                 if (id > maxId)
@@ -763,7 +887,7 @@ namespace Pharmacy
             string usersPath, int[] userIds, string[] userLogins, int[] userPasswordHashes, string[] userFullNames,
             string[] userRoles, bool[] userActive, int userCount,
             string medsPath, int[] medIds, string[] medNames, string[] medManufacturers, int[] medFormIds,
-            int[] medQuantities, double[] medPrices, int[] medShelfLifeDays, bool[] medIsPrescription, int medCount,
+            int[] medQuantities, double[] medPrices, int[] medShelfLifeDays, bool[] medIsPrescription, DateTime[] medCreatedDates, int medCount,
             ref bool hasUnsavedChanges)
         {
             try
@@ -775,7 +899,7 @@ namespace Pharmacy
                 );
                 SaveMedicines(
                     medsPath, medIds, medNames, medManufacturers, medFormIds,
-                    medQuantities, medPrices, medShelfLifeDays, medIsPrescription, medCount
+                    medQuantities, medPrices, medShelfLifeDays, medIsPrescription, medCreatedDates, medCount
                 );
 
                 hasUnsavedChanges = false;
@@ -792,17 +916,18 @@ namespace Pharmacy
             string usersPath, int[] userIds, string[] userLogins, int[] userPasswordHashes, string[] userFullNames,
             string[] userRoles, bool[] userActive, ref int userCount, ref int userNextId, int userCapacity,
             string medsPath, int[] medIds, string[] medNames, string[] medManufacturers, int[] medFormIds,
-            int[] medQuantities, double[] medPrices, int[] medShelfLifeDays, bool[] medIsPrescription, ref int medCount, ref int medNextId, int medCapacity,
+            int[] medQuantities, double[] medPrices, int[] medShelfLifeDays, bool[] medIsPrescription, DateTime[] medCreatedDates,
+            ref int medCount, ref int medNextId, int medCapacity,
             ref bool hasUnsavedChanges)
         {
             try
             {
-                // Спочатку довідник і користувачі, потім ліки — щоб коди форм випуску вже існували
                 LoadForms(formsPath, formIds, formNames, formActive, ref formCount, ref formNextId, formCapacity);
                 LoadUsers(usersPath, userIds, userLogins, userPasswordHashes, userFullNames, userRoles, userActive, ref userCount, ref userNextId, userCapacity);
                 LoadMedicines(
                     medsPath, medIds, medNames, medManufacturers, medFormIds,
-                    medQuantities, medPrices, medShelfLifeDays, medIsPrescription, ref medCount, ref medNextId, medCapacity,
+                    medQuantities, medPrices, medShelfLifeDays, medIsPrescription, medCreatedDates,
+                    ref medCount, ref medNextId, medCapacity,
                     formIds, formCount
                 );
 
@@ -819,7 +944,7 @@ namespace Pharmacy
             string usersPath, int[] userIds, string[] userLogins, int[] userPasswordHashes, string[] userFullNames,
             string[] userRoles, bool[] userActive, int userCount,
             string medsPath, int[] medIds, string[] medNames, string[] medManufacturers, int[] medFormIds,
-            int[] medQuantities, double[] medPrices, int[] medShelfLifeDays, bool[] medIsPrescription, int medCount,
+            int[] medQuantities, double[] medPrices, int[] medShelfLifeDays, bool[] medIsPrescription, DateTime[] medCreatedDates, int medCount,
             string currentRole, ref bool hasUnsavedChanges)
         {
             if (!RequireAdmin(currentRole, "збереження даних у файл"))
@@ -832,7 +957,7 @@ namespace Pharmacy
                 usersPath, userIds, userLogins, userPasswordHashes, userFullNames,
                 userRoles, userActive, userCount,
                 medsPath, medIds, medNames, medManufacturers, medFormIds,
-                medQuantities, medPrices, medShelfLifeDays, medIsPrescription, medCount,
+                medQuantities, medPrices, medShelfLifeDays, medIsPrescription, medCreatedDates, medCount,
                 ref hasUnsavedChanges
             );
         }
@@ -842,7 +967,8 @@ namespace Pharmacy
             string usersPath, int[] userIds, string[] userLogins, int[] userPasswordHashes, string[] userFullNames,
             string[] userRoles, bool[] userActive, ref int userCount, ref int userNextId, int userCapacity,
             string medsPath, int[] medIds, string[] medNames, string[] medManufacturers, int[] medFormIds,
-            int[] medQuantities, double[] medPrices, int[] medShelfLifeDays, bool[] medIsPrescription, ref int medCount, ref int medNextId, int medCapacity,
+            int[] medQuantities, double[] medPrices, int[] medShelfLifeDays, bool[] medIsPrescription, DateTime[] medCreatedDates,
+            ref int medCount, ref int medNextId, int medCapacity,
             string currentRole, ref bool hasUnsavedChanges)
         {
             if (!RequireAdmin(currentRole, "завантаження даних із файлу"))
@@ -855,7 +981,8 @@ namespace Pharmacy
                 usersPath, userIds, userLogins, userPasswordHashes, userFullNames,
                 userRoles, userActive, ref userCount, ref userNextId, userCapacity,
                 medsPath, medIds, medNames, medManufacturers, medFormIds,
-                medQuantities, medPrices, medShelfLifeDays, medIsPrescription, ref medCount, ref medNextId, medCapacity,
+                medQuantities, medPrices, medShelfLifeDays, medIsPrescription, medCreatedDates,
+                ref medCount, ref medNextId, medCapacity,
                 ref hasUnsavedChanges
             );
         }
@@ -1317,28 +1444,29 @@ namespace Pharmacy
             {
                 Console.WriteLine("7  — зберегти у файл");
                 Console.WriteLine("8  — завантажити з файлу");
-                Console.WriteLine("9  — додати лікарський засіб");
-                Console.WriteLine("10 — заповнити тестовими даними (довідник і ліки)");
+                Console.WriteLine("9  — експорт у CSV");
+                Console.WriteLine("10 — додати лікарський засіб");
+                Console.WriteLine("11 — заповнити тестовими даними (довідник і ліки)");
             }
 
-            Console.WriteLine("11 — пошук ліків за текстовими полями");
-            Console.WriteLine("12 — пошук ліків за діапазоном ціни");
+            Console.WriteLine("12 — пошук ліків за текстовими полями");
+            Console.WriteLine("13 — пошук ліків за діапазоном ціни");
 
             if (isAdmin)
             {
-                Console.WriteLine("13 — змінити лікарський засіб за кодом");
-                Console.WriteLine("14 — видалити лікарський засіб за кодом");
+                Console.WriteLine("14 — змінити лікарський засіб за кодом");
+                Console.WriteLine("15 — видалити лікарський засіб за кодом");
             }
 
-            Console.WriteLine("15 — підсумки по лікарських засобах");
+            Console.WriteLine("16 — підсумки по лікарських засобах");
 
             if (isAdmin)
             {
-                Console.WriteLine("16 — довідник «Форма випуску»");
+                Console.WriteLine("17 — довідник «Форма випуску»");
             }
 
-            Console.WriteLine("17 — дослід із кодами символів та UTF-8");
-            Console.WriteLine("18 — змінити пароль");
+            Console.WriteLine("18 — дослід із кодами символів та UTF-8");
+            Console.WriteLine("19 — змінити пароль");
             Console.WriteLine("99 — вийти з облікового запису");
             Console.WriteLine("0  — вихід");
             Console.Write("Ваш вибір: ");
@@ -1373,6 +1501,7 @@ namespace Pharmacy
             Console.WriteLine("  6. ціна                 — double");
             Console.WriteLine("  7. термін придатності    — int");
             Console.WriteLine("  8. чи за рецептом       — bool");
+            Console.WriteLine("  9. дата обліку          — DateTime");
             Console.WriteLine();
             Console.WriteLine("Підсумкова величина теми: ліки, у яких термін придатності спливає за 30 днів.");
         }
@@ -1833,7 +1962,7 @@ namespace Pharmacy
 
             if (formCount <= 0)
             {
-                Console.WriteLine("Довідник форм випуску порожній. Спочатку додайте хоча б одну форму випуску (пункт 16 або 10).");
+                Console.WriteLine("Довідник форм випуску порожній. Спочатку додайте хоча б одну форму випуску (пункт 17 або 11).");
                 return;
             }
 
@@ -1860,18 +1989,19 @@ namespace Pharmacy
         static void PrintMedicinesHeader()
         {
             Console.WriteLine(
-                $"{"Код",4} {Fit("Назва", 20)} {Fit("Виробник", 14)} {Fit("Форма випуску", 16)} {"К-сть",6} {"Ціна",9} {"Термін(дн)",11} {"Рецепт",7}"
+                $"{"Код",4} {Fit("Назва", 20)} {Fit("Виробник", 14)} {Fit("Форма випуску", 16)} {"К-сть",6} {"Ціна",9} {"Термін(дн)",11} {"Рецепт",7} {"Дата",10}"
             );
-            Console.WriteLine(new string('-', 94));
+            Console.WriteLine(new string('-', 105));
         }
 
         static void PrintMedicineRow(
             int id, string name, string manufacturer, string formName,
-            int quantity, double price, int shelfLifeDays, bool isPrescription)
+            int quantity, double price, int shelfLifeDays, bool isPrescription, DateTime createdDate)
         {
             string rxText = isPrescription ? "так" : "ні";
+            string dateText = (createdDate == default ? DateTime.Today : createdDate).ToString("dd.MM.yyyy");
             Console.WriteLine(
-                $"{id,4} {Fit(name, 20)} {Fit(manufacturer, 14)} {Fit(formName, 16)} {quantity,6} {price,9:F2} {shelfLifeDays,11} {Fit(rxText, 7)}"
+                $"{id,4} {Fit(name, 20)} {Fit(manufacturer, 14)} {Fit(formName, 16)} {quantity,6} {price,9:F2} {shelfLifeDays,11} {Fit(rxText, 7)} {dateText,10}"
             );
         }
 
@@ -1893,6 +2023,34 @@ namespace Pharmacy
             return -1;
         }
 
+        static DateTime ReadDate(string prompt, DateTime? defaultValue = null)
+        {
+            while (true)
+            {
+                Console.Write(defaultValue.HasValue
+                    ? $"{prompt} [{defaultValue.Value:dd.MM.yyyy}]: "
+                    : prompt);
+                string input = Normalize(Console.ReadLine());
+
+                if (defaultValue.HasValue && input.Length == 0)
+                {
+                    return defaultValue.Value;
+                }
+
+                if (DateTime.TryParseExact(
+                        input,
+                        "dd.MM.yyyy",
+                        CultureInfo.InvariantCulture,
+                        DateTimeStyles.None,
+                        out DateTime parsed))
+                {
+                    return parsed;
+                }
+
+                Console.WriteLine("Помилка: введіть коректну дату у форматі дд.мм.рррр (наприклад, 28.10.2026).");
+            }
+        }
+
         static void AddMedicineFlow(
             int[] ids,
             string[] names,
@@ -1902,6 +2060,7 @@ namespace Pharmacy
             double[] prices,
             int[] shelfLifeDays,
             bool[] isPrescription,
+            DateTime[] createdDates,
             ref int count,
             ref int nextId,
             int capacity,
@@ -1925,7 +2084,7 @@ namespace Pharmacy
 
             if (CountActiveForms(dirFormActive, dirFormCount) == 0)
             {
-                Console.WriteLine("У довіднику немає активних форм випуску. Спочатку додайте форму випуску в пункті меню 16.");
+                Console.WriteLine("У довіднику немає активних форм випуску. Спочатку додайте форму випуску в пункті меню 17.");
                 return;
             }
 
@@ -1936,6 +2095,7 @@ namespace Pharmacy
             double price = ReadDouble("Введіть ціну (грн): ", 0.0, 1000000.0);
             int shelfLife = ReadInt("Введіть термін придатності (днів): ", 0, 3650);
             bool prescription = ReadBool("Чи за рецептом (так/ні): ");
+            DateTime createdDate = ReadDate("Введіть дату обліку (дд.мм.рррр) [Enter — сьогодні]: ", DateTime.Today);
 
             ids[count] = nextId;
             names[count] = name;
@@ -1945,6 +2105,7 @@ namespace Pharmacy
             prices[count] = price;
             shelfLifeDays[count] = shelfLife;
             isPrescription[count] = prescription;
+            createdDates[count] = createdDate;
 
             count++;
             nextId++;
@@ -1962,6 +2123,7 @@ namespace Pharmacy
             double[] prices,
             int[] shelfLifeDays,
             bool[] isPrescription,
+            DateTime[] createdDates,
             int count,
             int[] dirFormIds,
             string[] dirFormNames,
@@ -1987,11 +2149,11 @@ namespace Pharmacy
                 string formName = GetFormNameById(dirFormIds, dirFormNames, dirFormCount, formIds[i]);
                 PrintMedicineRow(
                     ids[i], names[i], manufacturers[i], formName,
-                    quantities[i], prices[i], shelfLifeDays[i], isPrescription[i]
+                    quantities[i], prices[i], shelfLifeDays[i], isPrescription[i], createdDates[i]
                 );
             }
 
-            Console.WriteLine(new string('-', 94));
+            Console.WriteLine(new string('-', 105));
             int expiringCount = CountExpiringWithinDays(shelfLifeDays, count, 30);
             Console.WriteLine($"Записів: {count}. Ліків із терміном придатності до 30 днів: {expiringCount}.");
         }
@@ -2024,6 +2186,7 @@ namespace Pharmacy
             double[] prices,
             int[] shelfLifeDays,
             bool[] isPrescription,
+            DateTime[] createdDates,
             ref int count,
             ref int nextId,
             int capacity,
@@ -2068,6 +2231,15 @@ namespace Pharmacy
             double[] samplePrices = { 45.50, 92.00, 148.30, 24.00, 185.00, 63.40 };
             int[] sampleShelfLife = { 18, 180, 365, 730, 12, 25 };
             bool[] sampleRx = { false, false, false, false, true, false };
+            DateTime[] sampleDates =
+            {
+                new DateTime(2026, 10, 15),
+                new DateTime(2026, 10, 18),
+                new DateTime(2026, 10, 20),
+                new DateTime(2026, 10, 22),
+                new DateTime(2026, 10, 25),
+                new DateTime(2026, 10, 28)
+            };
 
             int added = 0;
             for (int i = 0; i < sampleNames.Length; i++)
@@ -2086,6 +2258,7 @@ namespace Pharmacy
                 prices[count] = samplePrices[i];
                 shelfLifeDays[count] = sampleShelfLife[i];
                 isPrescription[count] = sampleRx[i];
+                createdDates[count] = sampleDates[i];
 
                 count++;
                 nextId++;
@@ -2118,7 +2291,7 @@ namespace Pharmacy
 
         static void SearchMedicinesByName(
             int[] ids, string[] names, string[] manufacturers, int[] formIds,
-            int[] quantities, double[] prices, int[] shelfLifeDays, bool[] isPrescription,
+            int[] quantities, double[] prices, int[] shelfLifeDays, bool[] isPrescription, DateTime[] createdDates,
             int count,
             int[] dirFormIds, string[] dirFormNames, int dirFormCount,
             string currentRole)
@@ -2180,7 +2353,7 @@ namespace Pharmacy
                     PrintMedicinesHeader();
                     PrintMedicineRow(
                         ids[i], names[i], manufacturers[i], formName,
-                        quantities[i], prices[i], shelfLifeDays[i], isPrescription[i]
+                        quantities[i], prices[i], shelfLifeDays[i], isPrescription[i], createdDates[i]
                     );
                     Console.WriteLine();
                     foundCount++;
@@ -2199,7 +2372,7 @@ namespace Pharmacy
 
         static void SearchMedicinesByPriceRange(
             int[] ids, string[] names, string[] manufacturers, int[] formIds,
-            int[] quantities, double[] prices, int[] shelfLifeDays, bool[] isPrescription,
+            int[] quantities, double[] prices, int[] shelfLifeDays, bool[] isPrescription, DateTime[] createdDates,
             int count,
             int[] dirFormIds, string[] dirFormNames, int dirFormCount,
             string currentRole)
@@ -2241,7 +2414,7 @@ namespace Pharmacy
                     string formName = GetFormNameById(dirFormIds, dirFormNames, dirFormCount, formIds[i]);
                     PrintMedicineRow(
                         ids[i], names[i], manufacturers[i], formName,
-                        quantities[i], prices[i], shelfLifeDays[i], isPrescription[i]
+                        quantities[i], prices[i], shelfLifeDays[i], isPrescription[i], createdDates[i]
                     );
                     foundCount++;
                 }
@@ -2253,7 +2426,7 @@ namespace Pharmacy
             }
             else
             {
-                Console.WriteLine(new string('-', 94));
+                Console.WriteLine(new string('-', 105));
                 Console.WriteLine($"Знайдено записів: {foundCount}.");
             }
         }
@@ -2333,7 +2506,7 @@ namespace Pharmacy
 
         static void EditMedicineFlow(
             int[] ids, string[] names, string[] manufacturers, int[] formIds,
-            int[] quantities, double[] prices, int[] shelfLifeDays, bool[] isPrescription,
+            int[] quantities, double[] prices, int[] shelfLifeDays, bool[] isPrescription, DateTime[] createdDates,
             int count,
             int[] dirFormIds, string[] dirFormNames, bool[] dirFormActive, int dirFormCount,
             string currentRole,
@@ -2374,6 +2547,8 @@ namespace Pharmacy
             prices[index] = ReadOptionalDoubleWithDefault("Ціна (грн)", prices[index], 0.0, 1000000.0);
             shelfLifeDays[index] = ReadOptionalIntWithDefault("Термін придатності (днів)", shelfLifeDays[index], 0, 3650);
             isPrescription[index] = ReadOptionalBoolWithDefault("Чи за рецептом (так/ні)", isPrescription[index]);
+            DateTime currentDate = createdDates[index] == default ? DateTime.Today : createdDates[index];
+            createdDates[index] = ReadDate("Дата обліку (дд.мм.рррр)", currentDate);
 
             hasUnsavedChanges = true;
             Console.WriteLine($"Запис №{ids[index]} оновлено.");
@@ -2381,7 +2556,7 @@ namespace Pharmacy
 
         static void DeleteMedicineFlow(
             int[] ids, string[] names, string[] manufacturers, int[] formIds,
-            int[] quantities, double[] prices, int[] shelfLifeDays, bool[] isPrescription,
+            int[] quantities, double[] prices, int[] shelfLifeDays, bool[] isPrescription, DateTime[] createdDates,
             ref int count,
             int[] dirFormIds, string[] dirFormNames, int dirFormCount,
             string currentRole,
@@ -2426,6 +2601,7 @@ namespace Pharmacy
                 prices[i] = prices[i + 1];
                 shelfLifeDays[i] = shelfLifeDays[i + 1];
                 isPrescription[i] = isPrescription[i + 1];
+                createdDates[i] = createdDates[i + 1];
             }
 
             count--;

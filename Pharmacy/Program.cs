@@ -471,7 +471,7 @@ namespace Pharmacy
 
             Console.WriteLine("=== Обмін даними у форматі CSV ===");
             Console.WriteLine("1 — експортувати записи у CSV");
-            Console.WriteLine("2 — імпортувати записи з CSV (зі звітом)");
+            Console.WriteLine("2 — імпортувати записи з CSV (з вибором режиму та звітом)");
             Console.WriteLine("0 — скасувати");
             int action = ReadInt("Ваш вибір: ", 0, 2);
             Console.WriteLine();
@@ -486,12 +486,19 @@ namespace Pharmacy
             }
             else if (action == 2)
             {
+                Console.WriteLine("Оберіть поведінку імпорту перед початком:");
+                Console.WriteLine("  1 — додати прочитане до наявних записів");
+                Console.WriteLine("  2 — замінити прочитаним усе сховище");
+                int modeChoice = ReadInt("Ваш вибір (1 або 2): ", 1, 2);
+                bool replaceExisting = (modeChoice == 2);
+                Console.WriteLine();
+
                 ImportMedicinesCsvFlow(
                     path, ids, names, manufacturers, formIds,
                     quantities, prices, shelfLifeDays, isPrescription, createdDates,
                     ref count, ref nextId, capacity,
                     dirFormIds, dirFormNames, dirFormActive, ref dirFormCount, ref dirFormNextId, dirFormCapacity,
-                    currentRole, ref hasUnsavedChanges
+                    replaceExisting, currentRole, ref hasUnsavedChanges
                 );
             }
         }
@@ -557,6 +564,14 @@ namespace Pharmacy
                 Console.WriteLine($"Вивантажено записів у CSV: {count}");
                 Console.WriteLine($"Файл: {path}");
             }
+            catch (DirectoryNotFoundException)
+            {
+                Console.WriteLine("Помилка запису CSV: цільова папка не існує.");
+            }
+            catch (UnauthorizedAccessException)
+            {
+                Console.WriteLine("Помилка запису CSV: недостатньо прав на запис у файл або папку.");
+            }
             catch (IOException ex)
             {
                 Console.WriteLine($"Не вдалося записати CSV: {ex.Message}");
@@ -594,6 +609,7 @@ namespace Pharmacy
             ref int dirFormCount,
             ref int dirFormNextId,
             int dirFormCapacity,
+            bool replaceExisting,
             string currentRole,
             ref bool hasUnsavedChanges)
         {
@@ -611,24 +627,35 @@ namespace Pharmacy
             }
             catch (FileNotFoundException)
             {
-                Console.WriteLine("Файл не знайдено.");
+                Console.WriteLine("Помилка імпорту: CSV-файл не знайдено.");
                 return;
             }
             catch (DirectoryNotFoundException)
             {
-                Console.WriteLine("Каталог для CSV-файлу не знайдено.");
+                Console.WriteLine("Помилка імпорту: папку для CSV-файлу не знайдено.");
                 return;
             }
             catch (UnauthorizedAccessException)
             {
-                Console.WriteLine("Недостатньо прав доступу для читання CSV-файлу.");
+                Console.WriteLine("Помилка імпорту: немає прав доступу для читання або запису CSV-файлу.");
                 return;
             }
             catch (IOException ex)
             {
-                Console.WriteLine($"Не вдалося прочитати файл: {ex.Message}");
+                Console.WriteLine($"Помилка імпорту: файл зайнятий іншою програмою (наприклад, Excel) або недоступний ({ex.Message}).");
                 return;
             }
+
+            int[] tempIds = new int[capacity];
+            string[] tempNames = new string[capacity];
+            string[] tempManufacturers = new string[capacity];
+            int[] tempFormIds = new int[capacity];
+            int[] tempQuantities = new int[capacity];
+            double[] tempPrices = new double[capacity];
+            int[] tempShelfLifeDays = new int[capacity];
+            bool[] tempIsPrescription = new bool[capacity];
+            DateTime[] tempCreatedDates = new DateTime[capacity];
+            int tempCount = 0;
 
             int[] rejectLineNumbers = new int[MaxRejectLog];
             string[] rejectReasons = new string[MaxRejectLog];
@@ -636,6 +663,7 @@ namespace Pharmacy
 
             int readDataLines = 0;
             int acceptedCount = 0;
+            int overflowLinesCount = 0;
             int maxImportedId = 0;
 
             int startIndex = 0;
@@ -797,23 +825,31 @@ namespace Pharmacy
                     }
                 }
 
-                if (count >= capacity)
+                int availableSlots = replaceExisting ? (capacity - tempCount) : (capacity - (count + tempCount));
+                if (availableSlots <= 0)
                 {
-                    AddRejectReason(rejectLineNumbers, rejectReasons, ref rejectCount, lineNumber, "переповнення сховища (досягнуто Capacity)");
+                    overflowLinesCount++;
+                    AddRejectReason(
+                        rejectLineNumbers,
+                        rejectReasons,
+                        ref rejectCount,
+                        lineNumber,
+                        $"перевищено місткість сховища ({capacity})"
+                    );
                     continue;
                 }
 
-                ids[count] = id;
-                names[count] = name;
-                manufacturers[count] = manufacturer;
-                formIds[count] = formId;
-                quantities[count] = quantity;
-                prices[count] = price;
-                shelfLifeDays[count] = shelfLife;
-                isPrescription[count] = isRx;
-                createdDates[count] = dateValue;
+                tempIds[tempCount] = id;
+                tempNames[tempCount] = name;
+                tempManufacturers[tempCount] = manufacturer;
+                tempFormIds[tempCount] = formId;
+                tempQuantities[tempCount] = quantity;
+                tempPrices[tempCount] = price;
+                tempShelfLifeDays[tempCount] = shelfLife;
+                tempIsPrescription[tempCount] = isRx;
+                tempCreatedDates[tempCount] = dateValue;
 
-                count++;
+                tempCount++;
                 acceptedCount++;
 
                 if (id > maxImportedId)
@@ -822,20 +858,47 @@ namespace Pharmacy
                 }
             }
 
+            if (replaceExisting)
+            {
+                count = 0;
+            }
+
+            for (int k = 0; k < tempCount && count < capacity; k++)
+            {
+                ids[count] = tempIds[k];
+                names[count] = tempNames[k];
+                manufacturers[count] = tempManufacturers[k];
+                formIds[count] = tempFormIds[k];
+                quantities[count] = tempQuantities[k];
+                prices[count] = tempPrices[k];
+                shelfLifeDays[count] = tempShelfLifeDays[k];
+                isPrescription[count] = tempIsPrescription[k];
+                createdDates[count] = tempCreatedDates[k];
+                count++;
+            }
+
             if (maxImportedId >= nextId)
             {
                 nextId = maxImportedId + 1;
             }
 
-            if (acceptedCount > 0)
+            if (acceptedCount > 0 || replaceExisting)
             {
                 hasUnsavedChanges = true;
             }
 
             Console.WriteLine("=== Звіт про імпорт CSV ===");
+            Console.WriteLine($"Режим:            {(replaceExisting ? "заміна сховища" : "додавання до наявних")}");
             Console.WriteLine($"Прочитано рядків: {readDataLines}");
             Console.WriteLine($"Прийнято:         {acceptedCount}");
             Console.WriteLine($"Відкинуто:        {rejectCount}");
+
+            if (overflowLinesCount > 0)
+            {
+                Console.WriteLine(
+                    $"Увага: сховище вміщує максимум {capacity} записів. Завантажено скільки влізло; поза межами сховища залишилося рядків: {overflowLinesCount}."
+                );
+            }
 
             int shownRejects = rejectCount < MaxRejectLog ? rejectCount : MaxRejectLog;
             for (int r = 0; r < shownRejects; r++)
@@ -1333,6 +1396,14 @@ namespace Pharmacy
                 hasUnsavedChanges = false;
                 Console.WriteLine("Збережено всі три сутності: довідник форм випуску, користувачів та лікарські засоби.");
             }
+            catch (DirectoryNotFoundException)
+            {
+                Console.WriteLine("Не вдалося зберегти: цільову папку не знайдено.");
+            }
+            catch (UnauthorizedAccessException)
+            {
+                Console.WriteLine("Не вдалося зберегти: недостатньо прав доступу до файлів або папки.");
+            }
             catch (IOException ex)
             {
                 Console.WriteLine($"Не вдалося зберегти: {ex.Message}");
@@ -1360,6 +1431,14 @@ namespace Pharmacy
                 );
 
                 hasUnsavedChanges = false;
+            }
+            catch (DirectoryNotFoundException)
+            {
+                Console.WriteLine("Помилка читання файлу: папку не знайдено.");
+            }
+            catch (UnauthorizedAccessException)
+            {
+                Console.WriteLine("Помилка читання файлу: недостатньо прав доступу.");
             }
             catch (IOException ex)
             {
@@ -3427,4 +3506,4 @@ namespace Pharmacy
             Console.WriteLine($"{grandTotal,10}");
         }
     }
-}
+} 

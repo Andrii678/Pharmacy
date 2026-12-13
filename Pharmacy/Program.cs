@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Globalization;
+using System.IO;
 using System.Text;
 
 namespace Pharmacy
@@ -48,6 +49,15 @@ namespace Pharmacy
                 userIds, userLogins, userPasswordHashes, userFullNames, userRoles, userActive,
                 ref userCount, ref userNextId, UserCapacity
             );
+
+            string medsPath = PathTo("medicines.txt");
+            Console.WriteLine($"Шлях до файлу даних лікарських засобів: {medsPath}");
+            LoadMedicines(
+                medsPath, medIds, medNames, medManufacturers, medFormIds,
+                medQuantities, medPrices, medShelfLifeDays, medIsPrescription,
+                ref medCount, ref medNextId, Capacity
+            );
+            Console.WriteLine();
 
             bool appRunning = true;
 
@@ -144,16 +154,19 @@ namespace Pharmacy
                             break;
 
                         case "7":
-                            ShowStatisticsFlow(values, count, currentRole);
+                            SaveMedicinesFlow(
+                                medsPath, medIds, medNames, medManufacturers, medFormIds,
+                                medQuantities, medPrices, medShelfLifeDays, medIsPrescription,
+                                medCount, currentRole
+                            );
                             Pause();
                             break;
 
                         case "8":
-                            PrintMedicinesTable(
-                                medIds, medNames, medManufacturers, medFormIds,
+                            LoadMedicinesFlow(
+                                medsPath, medIds, medNames, medManufacturers, medFormIds,
                                 medQuantities, medPrices, medShelfLifeDays, medIsPrescription,
-                                medCount,
-                                formIds, formNames, formCount, currentRole
+                                ref medCount, ref medNextId, Capacity, currentRole
                             );
                             Pause();
                             break;
@@ -260,6 +273,219 @@ namespace Pharmacy
                             break;
                     }
                 }
+            }
+        }
+
+        static string PathTo(string name)
+        {
+            return Path.Combine(AppContext.BaseDirectory, name);
+        }
+
+        static string MedicineToLine(
+            int id,
+            string name,
+            string manufacturer,
+            int formId,
+            int quantity,
+            double price,
+            int shelfLifeDays,
+            bool isPrescription)
+        {
+            return id + ";" +
+                   Normalize(name).Replace(";", ",") + ";" +
+                   Normalize(manufacturer).Replace(";", ",") + ";" +
+                   formId + ";" +
+                   quantity + ";" +
+                   price.ToString("F2", CultureInfo.InvariantCulture) + ";" +
+                   shelfLifeDays + ";" +
+                   (isPrescription ? "1" : "0");
+        }
+
+        static void SaveMedicinesFlow(
+            string path,
+            int[] ids,
+            string[] names,
+            string[] manufacturers,
+            int[] formIds,
+            int[] quantities,
+            double[] prices,
+            int[] shelfLifeDays,
+            bool[] isPrescription,
+            int count,
+            string currentRole)
+        {
+            if (!RequireAdmin(currentRole, "збереження записів у файл"))
+            {
+                return;
+            }
+
+            string[] lines = new string[count];
+            for (int i = 0; i < count; i++)
+            {
+                lines[i] = MedicineToLine(
+                    ids[i], names[i], manufacturers[i], formIds[i],
+                    quantities[i], prices[i], shelfLifeDays[i], isPrescription[i]
+                );
+            }
+
+            try
+            {
+                File.WriteAllLines(path, lines, Encoding.UTF8);
+                Console.WriteLine($"Збережено записів: {count}.");
+            }
+            catch (IOException ex)
+            {
+                Console.WriteLine($"Не вдалося зберегти: {ex.Message}");
+            }
+        }
+
+        static void LoadMedicines(
+            string path,
+            int[] ids,
+            string[] names,
+            string[] manufacturers,
+            int[] formIds,
+            int[] quantities,
+            double[] prices,
+            int[] shelfLifeDays,
+            bool[] isPrescription,
+            ref int count,
+            ref int nextId,
+            int capacity)
+        {
+            if (!File.Exists(path))
+            {
+                Console.WriteLine("Файл даних не знайдено, починаємо з порожнього сховища.");
+                return;
+            }
+
+            string[] lines = File.ReadAllLines(path, Encoding.UTF8);
+            count = 0;
+            int maxId = 0;
+
+            for (int i = 0; i < lines.Length; i++)
+            {
+                if (lines[i].Trim().Length == 0)
+                {
+                    continue;
+                }
+
+                if (count == capacity)
+                {
+                    break;
+                }
+
+                string[] parts = lines[i].Split(';');
+                if (parts.Length != 8)
+                {
+                    continue;
+                }
+
+                if (!int.TryParse(parts[0].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int id) || id <= 0)
+                {
+                    continue;
+                }
+
+                string name = Normalize(parts[1]);
+                string manufacturer = Normalize(parts[2]);
+                if (name.Length < 2 || manufacturer.Length < 2)
+                {
+                    continue;
+                }
+
+                if (!int.TryParse(parts[3].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int formId) || formId <= 0)
+                {
+                    continue;
+                }
+
+                if (!int.TryParse(parts[4].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int quantity) ||
+                    quantity < 0 || quantity > 100000)
+                {
+                    continue;
+                }
+
+                if (!double.TryParse(parts[5].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out double price) ||
+                    double.IsNaN(price) || double.IsInfinity(price) || price < 0.0 || price > 1000000.0)
+                {
+                    continue;
+                }
+
+                if (!int.TryParse(parts[6].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int shelfLife) ||
+                    shelfLife < 0 || shelfLife > 3650)
+                {
+                    continue;
+                }
+
+                string rxRaw = parts[7].Trim().ToLowerInvariant();
+                bool isRx;
+                if (rxRaw == "1" || rxRaw == "так" || rxRaw == "true")
+                {
+                    isRx = true;
+                }
+                else if (rxRaw == "0" || rxRaw == "ні" || rxRaw == "false")
+                {
+                    isRx = false;
+                }
+                else
+                {
+                    continue;
+                }
+
+                ids[count] = id;
+                names[count] = name;
+                manufacturers[count] = manufacturer;
+                formIds[count] = formId;
+                quantities[count] = quantity;
+                prices[count] = price;
+                shelfLifeDays[count] = shelfLife;
+                isPrescription[count] = isRx;
+                count++;
+
+                if (id > maxId)
+                {
+                    maxId = id;
+                }
+            }
+
+            if (maxId >= nextId)
+            {
+                nextId = maxId + 1;
+            }
+
+            Console.WriteLine($"Завантажено записів: {count}.");
+        }
+
+        static void LoadMedicinesFlow(
+            string path,
+            int[] ids,
+            string[] names,
+            string[] manufacturers,
+            int[] formIds,
+            int[] quantities,
+            double[] prices,
+            int[] shelfLifeDays,
+            bool[] isPrescription,
+            ref int count,
+            ref int nextId,
+            int capacity,
+            string currentRole)
+        {
+            if (!RequireAdmin(currentRole, "завантаження записів із файлу"))
+            {
+                return;
+            }
+
+            try
+            {
+                LoadMedicines(
+                    path, ids, names, manufacturers, formIds,
+                    quantities, prices, shelfLifeDays, isPrescription,
+                    ref count, ref nextId, capacity
+                );
+            }
+            catch (IOException ex)
+            {
+                Console.WriteLine($"Помилка читання файлу: {ex.Message}");
             }
         }
 
@@ -710,11 +936,11 @@ namespace Pharmacy
 
             Console.WriteLine("5  — показати всі значення таблицею");
             Console.WriteLine("6  — зведена таблиця (форми випуску × рецепт)");
-            Console.WriteLine("7  — показати статистику");
-            Console.WriteLine("8  — показати всі лікарські засоби таблицею");
 
             if (isAdmin)
             {
+                Console.WriteLine("7  — зберегти у файл");
+                Console.WriteLine("8  — завантажити з файлу");
                 Console.WriteLine("9  — додати лікарський засіб");
                 Console.WriteLine("10 — заповнити тестовими даними (довідник і ліки)");
             }

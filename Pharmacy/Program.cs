@@ -34,153 +34,407 @@ namespace Pharmacy
             int formCount = 0;
             int formNextId = 1;
 
-            bool running = true;
+            const int UserCapacity = 50;
+            int[] userIds = new int[UserCapacity];
+            string[] userLogins = new string[UserCapacity];
+            int[] userPasswordHashes = new int[UserCapacity];
+            string[] userFullNames = new string[UserCapacity];
+            string[] userRoles = new string[UserCapacity];
+            bool[] userActive = new bool[UserCapacity];
+            int userCount = 0;
+            int userNextId = 1;
 
-            while (running)
+            EnsureDefaultAdmin(
+                userIds, userLogins, userPasswordHashes, userFullNames, userRoles, userActive,
+                ref userCount, ref userNextId, UserCapacity
+            );
+
+            bool appRunning = true;
+
+            while (appRunning)
             {
-                ShowMenu();
-                string choice = Normalize(Console.ReadLine());
-                Console.WriteLine();
+                int currentUserIndex = -1;
 
-                switch (choice)
+                while (currentUserIndex < 0 && appRunning)
                 {
-                    case "1":
-                        ShowAbout();
-                        Pause();
-                        break;
+                    ShowAuthMenu();
+                    string authChoice = Normalize(Console.ReadLine());
+                    Console.WriteLine();
 
-                    case "2":
-                        RunPriceTabulation();
-                        Pause();
-                        break;
+                    switch (authChoice)
+                    {
+                        case "1":
+                            currentUserIndex = LoginUserFlow(userLogins, userPasswordHashes, userActive, userCount);
+                            if (currentUserIndex >= 0)
+                            {
+                                Console.WriteLine(
+                                    $"Вхід виконано. Вітаємо, {userFullNames[currentUserIndex]} ({userLogins[currentUserIndex]}, роль: {userRoles[currentUserIndex]})!"
+                                );
+                            }
+                            Pause();
+                            break;
 
-                    case "3":
-                        RunSalesTable();
-                        Pause();
-                        break;
+                        case "2":
+                            RegisterUserFlow(
+                                userIds, userLogins, userPasswordHashes, userFullNames, userRoles, userActive,
+                                ref userCount, ref userNextId, UserCapacity
+                            );
+                            Pause();
+                            break;
 
-                    case "4":
-                        AddItemFlow(values, ref count, Capacity);
-                        Pause();
-                        break;
+                        case "0":
+                            appRunning = false;
+                            Console.WriteLine("Роботу завершено. До побачення!");
+                            break;
 
-                    case "5":
-                        PrintValuesTable(values, count);
-                        Pause();
-                        break;
+                        default:
+                            Console.WriteLine("Помилка: оберіть 1 (увійти), 2 (зареєструватися) або 0 (вихід).");
+                            Pause();
+                            break;
+                    }
+                }
 
-                    case "6":
-                        ShowPivotTableFlow(
-                            medFormIds, medQuantities, medPrices, medIsPrescription, medCount,
-                            formIds, formNames, formActive, formCount
-                        );
-                        Pause();
-                        break;
+                if (!appRunning)
+                {
+                    break;
+                }
 
-                    case "7":
-                        ShowStatisticsFlow(values, count);
-                        Pause();
-                        break;
+                bool running = true;
 
-                    case "8":
-                        PrintMedicinesTable(
-                            medIds, medNames, medManufacturers, medFormIds,
-                            medQuantities, medPrices, medShelfLifeDays, medIsPrescription,
-                            medCount,
-                            formIds, formNames, formCount
-                        );
-                        Pause();
-                        break;
+                while (running)
+                {
+                    ShowMenu();
+                    string choice = Normalize(Console.ReadLine());
+                    Console.WriteLine();
 
-                    case "9":
-                        AddMedicineFlow(
-                            medIds, medNames, medManufacturers, medFormIds,
-                            medQuantities, medPrices, medShelfLifeDays, medIsPrescription,
-                            ref medCount, ref medNextId, Capacity,
-                            formIds, formNames, formActive, formCount
-                        );
-                        Pause();
-                        break;
+                    switch (choice)
+                    {
+                        case "1":
+                            ShowAbout();
+                            Pause();
+                            break;
 
-                    case "10":
-                        SeedMedicines(
-                            medIds, medNames, medManufacturers, medFormIds,
-                            medQuantities, medPrices, medShelfLifeDays, medIsPrescription,
-                            ref medCount, ref medNextId, Capacity,
-                            formIds, formNames, formActive, ref formCount, ref formNextId, FormCapacity
-                        );
-                        Pause();
-                        break;
+                        case "2":
+                            RunPriceTabulation();
+                            Pause();
+                            break;
 
-                    case "11":
-                        SearchMedicinesByName(
-                            medIds, medNames, medManufacturers, medFormIds,
-                            medQuantities, medPrices, medShelfLifeDays, medIsPrescription,
-                            medCount,
-                            formIds, formNames, formCount
-                        );
-                        Pause();
-                        break;
+                        case "3":
+                            RunSalesTable();
+                            Pause();
+                            break;
 
-                    case "12":
-                        SearchMedicinesByPriceRange(
-                            medIds, medNames, medManufacturers, medFormIds,
-                            medQuantities, medPrices, medShelfLifeDays, medIsPrescription,
-                            medCount,
-                            formIds, formNames, formCount
-                        );
-                        Pause();
-                        break;
+                        case "4":
+                            AddItemFlow(values, ref count, Capacity);
+                            Pause();
+                            break;
 
-                    case "13":
-                        EditMedicineFlow(
-                            medIds, medNames, medManufacturers, medFormIds,
-                            medQuantities, medPrices, medShelfLifeDays, medIsPrescription,
-                            medCount,
-                            formIds, formNames, formActive, formCount
-                        );
-                        Pause();
-                        break;
+                        case "5":
+                            PrintValuesTable(values, count);
+                            Pause();
+                            break;
 
-                    case "14":
-                        DeleteMedicineFlow(
-                            medIds, medNames, medManufacturers, medFormIds,
-                            medQuantities, medPrices, medShelfLifeDays, medIsPrescription,
-                            ref medCount,
-                            formIds, formNames, formCount
-                        );
-                        Pause();
-                        break;
+                        case "6":
+                            ShowPivotTableFlow(
+                                medFormIds, medQuantities, medPrices, medIsPrescription, medCount,
+                                formIds, formNames, formActive, formCount
+                            );
+                            Pause();
+                            break;
 
-                    case "15":
-                        ShowMedicinesSummaryFlow(medIds, medPrices, medShelfLifeDays, medCount);
-                        Pause();
-                        break;
+                        case "7":
+                            ShowStatisticsFlow(values, count);
+                            Pause();
+                            break;
 
-                    case "16":
-                        ManageFormsMenuFlow(
-                            formIds, formNames, formActive, ref formCount, ref formNextId, FormCapacity,
-                            medFormIds, medCount
-                        );
-                        Pause();
-                        break;
+                        case "8":
+                            PrintMedicinesTable(
+                                medIds, medNames, medManufacturers, medFormIds,
+                                medQuantities, medPrices, medShelfLifeDays, medIsPrescription,
+                                medCount,
+                                formIds, formNames, formCount
+                            );
+                            Pause();
+                            break;
 
-                    case "17":
-                        RunCharCodeResearch();
-                        Pause();
-                        break;
+                        case "9":
+                            AddMedicineFlow(
+                                medIds, medNames, medManufacturers, medFormIds,
+                                medQuantities, medPrices, medShelfLifeDays, medIsPrescription,
+                                ref medCount, ref medNextId, Capacity,
+                                formIds, formNames, formActive, formCount
+                            );
+                            Pause();
+                            break;
 
-                    case "0":
-                        running = false;
-                        Console.WriteLine("Роботу завершено. До побачення!");
-                        break;
+                        case "10":
+                            SeedMedicines(
+                                medIds, medNames, medManufacturers, medFormIds,
+                                medQuantities, medPrices, medShelfLifeDays, medIsPrescription,
+                                ref medCount, ref medNextId, Capacity,
+                                formIds, formNames, formActive, ref formCount, ref formNextId, FormCapacity
+                            );
+                            Pause();
+                            break;
 
-                    default:
-                        Console.WriteLine("Помилка: немає такого пункту меню. Введіть номер зі списку.");
-                        Pause();
-                        break;
+                        case "11":
+                            SearchMedicinesByName(
+                                medIds, medNames, medManufacturers, medFormIds,
+                                medQuantities, medPrices, medShelfLifeDays, medIsPrescription,
+                                medCount,
+                                formIds, formNames, formCount
+                            );
+                            Pause();
+                            break;
+
+                        case "12":
+                            SearchMedicinesByPriceRange(
+                                medIds, medNames, medManufacturers, medFormIds,
+                                medQuantities, medPrices, medShelfLifeDays, medIsPrescription,
+                                medCount,
+                                formIds, formNames, formCount
+                            );
+                            Pause();
+                            break;
+
+                        case "13":
+                            EditMedicineFlow(
+                                medIds, medNames, medManufacturers, medFormIds,
+                                medQuantities, medPrices, medShelfLifeDays, medIsPrescription,
+                                medCount,
+                                formIds, formNames, formActive, formCount
+                            );
+                            Pause();
+                            break;
+
+                        case "14":
+                            DeleteMedicineFlow(
+                                medIds, medNames, medManufacturers, medFormIds,
+                                medQuantities, medPrices, medShelfLifeDays, medIsPrescription,
+                                ref medCount,
+                                formIds, formNames, formCount
+                            );
+                            Pause();
+                            break;
+
+                        case "15":
+                            ShowMedicinesSummaryFlow(medIds, medPrices, medShelfLifeDays, medCount);
+                            Pause();
+                            break;
+
+                        case "16":
+                            ManageFormsMenuFlow(
+                                formIds, formNames, formActive, ref formCount, ref formNextId, FormCapacity,
+                                medFormIds, medCount
+                            );
+                            Pause();
+                            break;
+
+                        case "17":
+                            RunCharCodeResearch();
+                            Pause();
+                            break;
+
+                        case "99":
+                            running = false;
+                            Console.WriteLine("Ви вийшли з облікового запису.");
+                            Pause();
+                            break;
+
+                        case "0":
+                            running = false;
+                            appRunning = false;
+                            Console.WriteLine("Роботу завершено. До побачення!");
+                            break;
+
+                        default:
+                            Console.WriteLine("Помилка: немає такого пункту меню. Введіть номер зі списку.");
+                            Pause();
+                            break;
+                    }
                 }
             }
+        }
+
+        static void ShowAuthMenu()
+        {
+            Console.WriteLine("=== Аптека — Вхід у систему ===");
+            Console.WriteLine("1 — увійти");
+            Console.WriteLine("2 — зареєструватися");
+            Console.WriteLine("0 — вихід");
+            Console.Write("Ваш вибір: ");
+        }
+
+        static int PasswordHash(string password)
+        {
+            int hash = 7;
+            for (int i = 0; i < password.Length; i++)
+            {
+                hash = hash * 31 + (int)password[i];
+            }
+
+            return hash;
+        }
+
+        static string ReadPassword(string prompt)
+        {
+            Console.Write(prompt);
+            string password = string.Empty;
+
+            while (true)
+            {
+                ConsoleKeyInfo key = Console.ReadKey(true);
+
+                if (key.Key == ConsoleKey.Enter)
+                {
+                    Console.WriteLine();
+                    return password;
+                }
+
+                if (key.Key == ConsoleKey.Backspace)
+                {
+                    if (password.Length > 0)
+                    {
+                        password = password.Substring(0, password.Length - 1);
+                        Console.Write("\b \b");
+                    }
+                    continue;
+                }
+
+                if (!char.IsControl(key.KeyChar))
+                {
+                    password += key.KeyChar;
+                    Console.Write("*");
+                }
+            }
+        }
+
+        static void EnsureDefaultAdmin(
+            int[] userIds,
+            string[] userLogins,
+            int[] userPasswordHashes,
+            string[] userFullNames,
+            string[] userRoles,
+            bool[] userActive,
+            ref int userCount,
+            ref int userNextId,
+            int userCapacity)
+        {
+            if (userCount > 0 || userCapacity <= 0)
+            {
+                return;
+            }
+
+            userIds[userCount] = userNextId;
+            userLogins[userCount] = "admin";
+            userPasswordHashes[userCount] = PasswordHash("admin123");
+            userFullNames[userCount] = "Адміністратор Системи";
+            userRoles[userCount] = "адміністратор";
+            userActive[userCount] = true;
+
+            userCount++;
+            userNextId++;
+        }
+
+        static bool RegisterUserFlow(
+            int[] userIds,
+            string[] userLogins,
+            int[] userPasswordHashes,
+            string[] userFullNames,
+            string[] userRoles,
+            bool[] userActive,
+            ref int userCount,
+            ref int userNextId,
+            int userCapacity)
+        {
+            Console.WriteLine("=== Реєстрація користувача ===");
+            if (userCount >= userCapacity)
+            {
+                Console.WriteLine("Більше користувачів додати не можна.");
+                return false;
+            }
+
+            string login;
+            while (true)
+            {
+                Console.Write("Логін (3–20 символів, без пробілів): ");
+                string rawLogin = (Console.ReadLine() ?? string.Empty).Trim();
+
+                if (rawLogin.Length < 3 || rawLogin.Length > 20 || rawLogin.Contains(" "))
+                {
+                    Console.WriteLine("Помилка: логін має містити від 3 до 20 символів без пробілів.");
+                    continue;
+                }
+
+                bool exists = false;
+                for (int i = 0; i < userCount; i++)
+                {
+                    if (userLogins[i] != null && userLogins[i].ToLowerInvariant() == rawLogin.ToLowerInvariant())
+                    {
+                        exists = true;
+                        break;
+                    }
+                }
+
+                if (exists)
+                {
+                    Console.WriteLine("Такий логін уже зайнятий.");
+                    continue;
+                }
+
+                login = rawLogin;
+                break;
+            }
+
+            string password = ReadPassword("Пароль (не коротший за 4 символи): ");
+            if (password.Length < 4)
+            {
+                Console.WriteLine("Пароль закороткий.");
+                return false;
+            }
+
+            string fullName = ReadValidatedName("Прізвище та ім'я: ", 2, 40);
+
+            userIds[userCount] = userNextId;
+            userLogins[userCount] = login;
+            userPasswordHashes[userCount] = PasswordHash(password);
+            userFullNames[userCount] = fullName;
+            userRoles[userCount] = "користувач";
+            userActive[userCount] = true;
+
+            userCount++;
+            userNextId++;
+
+            Console.WriteLine($"Користувача {login} створено.");
+            return true;
+        }
+
+        static int LoginUserFlow(
+            string[] userLogins,
+            int[] userPasswordHashes,
+            bool[] userActive,
+            int userCount)
+        {
+            Console.WriteLine("=== Вхід ===");
+            Console.Write("Логін: ");
+            string login = (Console.ReadLine() ?? string.Empty).Trim();
+
+            string password = ReadPassword("Пароль: ");
+            int hash = PasswordHash(password);
+
+            for (int i = 0; i < userCount; i++)
+            {
+                if (userLogins[i] != null &&
+                    userLogins[i].ToLowerInvariant() == login.ToLowerInvariant() &&
+                    userPasswordHashes[i] == hash &&
+                    userActive[i])
+                {
+                    return i;
+                }
+            }
+
+            Console.WriteLine("Неправильний логін або пароль.");
+            return -1;
         }
 
         static void RunCharCodeResearch()
@@ -361,6 +615,7 @@ namespace Pharmacy
             Console.WriteLine("15 — підсумки по лікарських засобах");
             Console.WriteLine("16 — довідник «Форма випуску»");
             Console.WriteLine("17 — дослід із кодами символів та UTF-8");
+            Console.WriteLine("99 — вийти з облікового запису");
             Console.WriteLine("0 — вихід");
             Console.Write("Ваш вибір: ");
         }

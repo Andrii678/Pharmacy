@@ -50,12 +50,22 @@ namespace Pharmacy
                 ref userCount, ref userNextId, UserCapacity
             );
 
+            string formsPath = PathTo("forms.txt");
             string medsPath = PathTo("medicines.txt");
-            Console.WriteLine($"Шлях до файлу даних лікарських засобів: {medsPath}");
-            LoadMedicines(
+            string usersPath = PathTo("users.txt");
+
+            Console.WriteLine("Повні шляхи до файлів даних:");
+            Console.WriteLine($"  Довідник форм випуску: {formsPath}");
+            Console.WriteLine($"  Користувачі:            {usersPath}");
+            Console.WriteLine($"  Лікарські засоби:       {medsPath}");
+            Console.WriteLine();
+
+            LoadAllData(
+                formsPath, formIds, formNames, formActive, ref formCount, ref formNextId, FormCapacity,
+                usersPath, userIds, userLogins, userPasswordHashes, userFullNames, userRoles, userActive,
+                ref userCount, ref userNextId, UserCapacity,
                 medsPath, medIds, medNames, medManufacturers, medFormIds,
-                medQuantities, medPrices, medShelfLifeDays, medIsPrescription,
-                ref medCount, ref medNextId, Capacity
+                medQuantities, medPrices, medShelfLifeDays, medIsPrescription, ref medCount, ref medNextId, Capacity
             );
             Console.WriteLine();
 
@@ -154,19 +164,24 @@ namespace Pharmacy
                             break;
 
                         case "7":
-                            SaveMedicinesFlow(
+                            SaveAllDataFlow(
+                                formsPath, formIds, formNames, formActive, formCount,
+                                usersPath, userIds, userLogins, userPasswordHashes, userFullNames, userRoles, userActive, userCount,
                                 medsPath, medIds, medNames, medManufacturers, medFormIds,
-                                medQuantities, medPrices, medShelfLifeDays, medIsPrescription,
-                                medCount, currentRole
+                                medQuantities, medPrices, medShelfLifeDays, medIsPrescription, medCount,
+                                currentRole
                             );
                             Pause();
                             break;
 
                         case "8":
-                            LoadMedicinesFlow(
+                            LoadAllDataFlow(
+                                formsPath, formIds, formNames, formActive, ref formCount, ref formNextId, FormCapacity,
+                                usersPath, userIds, userLogins, userPasswordHashes, userFullNames, userRoles, userActive,
+                                ref userCount, ref userNextId, UserCapacity,
                                 medsPath, medIds, medNames, medManufacturers, medFormIds,
-                                medQuantities, medPrices, medShelfLifeDays, medIsPrescription,
-                                ref medCount, ref medNextId, Capacity, currentRole
+                                medQuantities, medPrices, medShelfLifeDays, medIsPrescription, ref medCount, ref medNextId, Capacity,
+                                currentRole
                             );
                             Pause();
                             break;
@@ -281,6 +296,250 @@ namespace Pharmacy
             return Path.Combine(AppContext.BaseDirectory, name);
         }
 
+        static void SaveForms(string path, int[] ids, string[] names, bool[] active, int count)
+        {
+            string[] lines = new string[count];
+            for (int i = 0; i < count; i++)
+            {
+                lines[i] = string.Join(";",
+                    ids[i],
+                    Normalize(names[i]).Replace(";", ","),
+                    active[i] ? "1" : "0");
+            }
+
+            File.WriteAllLines(path, lines, Encoding.UTF8);
+        }
+
+        static void LoadForms(
+            string path,
+            int[] ids,
+            string[] names,
+            bool[] active,
+            ref int count,
+            ref int nextId,
+            int capacity)
+        {
+            if (!File.Exists(path))
+            {
+                Console.WriteLine("Файл довідника форм випуску не знайдено — починаємо з порожнього довідника.");
+                return;
+            }
+
+            string[] lines = File.ReadAllLines(path, Encoding.UTF8);
+            count = 0;
+            int maxId = 0;
+
+            for (int i = 0; i < lines.Length; i++)
+            {
+                if (lines[i].Trim().Length == 0)
+                {
+                    continue;
+                }
+
+                if (count == capacity)
+                {
+                    break;
+                }
+
+                string[] parts = lines[i].Split(';');
+                if (parts.Length != 3)
+                {
+                    continue;
+                }
+
+                if (!int.TryParse(parts[0].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int id) || id <= 0)
+                {
+                    continue;
+                }
+
+                string name = Normalize(parts[1]);
+                if (name.Length < 2 || IsFormNameDuplicate(names, count, name))
+                {
+                    continue;
+                }
+
+                string activeRaw = parts[2].Trim().ToLowerInvariant();
+                bool isActive;
+                if (activeRaw == "1" || activeRaw == "так" || activeRaw == "true")
+                {
+                    isActive = true;
+                }
+                else if (activeRaw == "0" || activeRaw == "ні" || activeRaw == "false")
+                {
+                    isActive = false;
+                }
+                else
+                {
+                    continue;
+                }
+
+                ids[count] = id;
+                names[count] = name;
+                active[count] = isActive;
+                count++;
+
+                if (id > maxId)
+                {
+                    maxId = id;
+                }
+            }
+
+            if (maxId >= nextId)
+            {
+                nextId = maxId + 1;
+            }
+
+            Console.WriteLine($"Завантажено форм випуску: {count}.");
+        }
+
+        static void SaveUsers(
+            string path,
+            int[] ids,
+            string[] logins,
+            int[] passwordHashes,
+            string[] fullNames,
+            string[] roles,
+            bool[] active,
+            int count)
+        {
+            string[] lines = new string[count];
+            for (int i = 0; i < count; i++)
+            {
+                lines[i] = string.Join(";",
+                    ids[i],
+                    Normalize(logins[i]).Replace(";", ""),
+                    passwordHashes[i],
+                    Normalize(fullNames[i]).Replace(";", ","),
+                    Normalize(roles[i]).Replace(";", ""),
+                    active[i] ? "1" : "0");
+            }
+
+            File.WriteAllLines(path, lines, Encoding.UTF8);
+        }
+
+        static void LoadUsers(
+            string path,
+            int[] ids,
+            string[] logins,
+            int[] passwordHashes,
+            string[] fullNames,
+            string[] roles,
+            bool[] active,
+            ref int count,
+            ref int nextId,
+            int capacity)
+        {
+            if (!File.Exists(path))
+            {
+                Console.WriteLine("Файл користувачів не знайдено — використовується стандартний адміністратор.");
+                return;
+            }
+
+            string[] lines = File.ReadAllLines(path, Encoding.UTF8);
+            int loadedCount = 0;
+            int maxId = 0;
+
+            for (int i = 0; i < lines.Length; i++)
+            {
+                if (lines[i].Trim().Length == 0)
+                {
+                    continue;
+                }
+
+                if (loadedCount == capacity)
+                {
+                    break;
+                }
+
+                string[] parts = lines[i].Split(';');
+                if (parts.Length != 6)
+                {
+                    continue;
+                }
+
+                if (!int.TryParse(parts[0].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int id) || id <= 0)
+                {
+                    continue;
+                }
+
+                string login = parts[1].Trim();
+                if (login.Length < 3 || login.Length > 20 || login.Contains(" "))
+                {
+                    continue;
+                }
+
+                bool duplicateLogin = false;
+                for (int k = 0; k < loadedCount; k++)
+                {
+                    if (logins[k] != null && logins[k].ToLowerInvariant() == login.ToLowerInvariant())
+                    {
+                        duplicateLogin = true;
+                        break;
+                    }
+                }
+                if (duplicateLogin)
+                {
+                    continue;
+                }
+
+                if (!int.TryParse(parts[2].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int hash))
+                {
+                    continue;
+                }
+
+                string fullName = Normalize(parts[3]);
+                if (fullName.Length < 2)
+                {
+                    continue;
+                }
+
+                string role = Normalize(parts[4]).ToLowerInvariant();
+                if (role != "адміністратор" && role != "користувач")
+                {
+                    continue;
+                }
+
+                string activeRaw = parts[5].Trim().ToLowerInvariant();
+                bool isActive;
+                if (activeRaw == "1" || activeRaw == "так" || activeRaw == "true")
+                {
+                    isActive = true;
+                }
+                else if (activeRaw == "0" || activeRaw == "ні" || activeRaw == "false")
+                {
+                    isActive = false;
+                }
+                else
+                {
+                    continue;
+                }
+
+                ids[loadedCount] = id;
+                logins[loadedCount] = login;
+                passwordHashes[loadedCount] = hash;
+                fullNames[loadedCount] = fullName;
+                roles[loadedCount] = role;
+                active[loadedCount] = isActive;
+                loadedCount++;
+
+                if (id > maxId)
+                {
+                    maxId = id;
+                }
+            }
+
+            if (loadedCount > 0)
+            {
+                count = loadedCount;
+                if (maxId >= nextId)
+                {
+                    nextId = maxId + 1;
+                }
+            }
+
+            Console.WriteLine($"Завантажено користувачів: {count}.");
+        }
+
         static string MedicineToLine(
             int id,
             string name,
@@ -301,7 +560,7 @@ namespace Pharmacy
                    (isPrescription ? "1" : "0");
         }
 
-        static void SaveMedicinesFlow(
+        static void SaveMedicines(
             string path,
             int[] ids,
             string[] names,
@@ -311,14 +570,8 @@ namespace Pharmacy
             double[] prices,
             int[] shelfLifeDays,
             bool[] isPrescription,
-            int count,
-            string currentRole)
+            int count)
         {
-            if (!RequireAdmin(currentRole, "збереження записів у файл"))
-            {
-                return;
-            }
-
             string[] lines = new string[count];
             for (int i = 0; i < count; i++)
             {
@@ -328,15 +581,7 @@ namespace Pharmacy
                 );
             }
 
-            try
-            {
-                File.WriteAllLines(path, lines, Encoding.UTF8);
-                Console.WriteLine($"Збережено записів: {count}.");
-            }
-            catch (IOException ex)
-            {
-                Console.WriteLine($"Не вдалося зберегти: {ex.Message}");
-            }
+            File.WriteAllLines(path, lines, Encoding.UTF8);
         }
 
         static void LoadMedicines(
@@ -351,11 +596,13 @@ namespace Pharmacy
             bool[] isPrescription,
             ref int count,
             ref int nextId,
-            int capacity)
+            int capacity,
+            int[] dirFormIds,
+            int dirFormCount)
         {
             if (!File.Exists(path))
             {
-                Console.WriteLine("Файл даних не знайдено, починаємо з порожнього сховища.");
+                Console.WriteLine("Файл даних лікарських засобів не знайдено, починаємо з порожнього сховища.");
                 return;
             }
 
@@ -393,7 +640,8 @@ namespace Pharmacy
                     continue;
                 }
 
-                if (!int.TryParse(parts[3].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int formId) || formId <= 0)
+                if (!int.TryParse(parts[3].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int formId) ||
+                    FindFormIndexById(dirFormIds, dirFormCount, formId) < 0)
                 {
                     continue;
                 }
@@ -452,41 +700,102 @@ namespace Pharmacy
                 nextId = maxId + 1;
             }
 
-            Console.WriteLine($"Завантажено записів: {count}.");
+            Console.WriteLine($"Завантажено лікарських засобів: {count}.");
         }
 
-        static void LoadMedicinesFlow(
-            string path,
-            int[] ids,
-            string[] names,
-            string[] manufacturers,
-            int[] formIds,
-            int[] quantities,
-            double[] prices,
-            int[] shelfLifeDays,
-            bool[] isPrescription,
-            ref int count,
-            ref int nextId,
-            int capacity,
-            string currentRole)
+        static void SaveAllData(
+            string formsPath, int[] formIds, string[] formNames, bool[] formActive, int formCount,
+            string usersPath, int[] userIds, string[] userLogins, int[] userPasswordHashes, string[] userFullNames,
+            string[] userRoles, bool[] userActive, int userCount,
+            string medsPath, int[] medIds, string[] medNames, string[] medManufacturers, int[] medFormIds,
+            int[] medQuantities, double[] medPrices, int[] medShelfLifeDays, bool[] medIsPrescription, int medCount)
         {
-            if (!RequireAdmin(currentRole, "завантаження записів із файлу"))
-            {
-                return;
-            }
-
             try
             {
+                SaveForms(formsPath, formIds, formNames, formActive, formCount);
+                SaveUsers(
+                    usersPath, userIds, userLogins, userPasswordHashes, userFullNames,
+                    userRoles, userActive, userCount
+                );
+                SaveMedicines(
+                    medsPath, medIds, medNames, medManufacturers, medFormIds,
+                    medQuantities, medPrices, medShelfLifeDays, medIsPrescription, medCount
+                );
+
+                Console.WriteLine("Збережено всі три сутності: довідник форм випуску, користувачів та лікарські засоби.");
+            }
+            catch (IOException ex)
+            {
+                Console.WriteLine($"Не вдалося зберегти: {ex.Message}");
+            }
+        }
+
+        static void LoadAllData(
+            string formsPath, int[] formIds, string[] formNames, bool[] formActive, ref int formCount, ref int formNextId, int formCapacity,
+            string usersPath, int[] userIds, string[] userLogins, int[] userPasswordHashes, string[] userFullNames,
+            string[] userRoles, bool[] userActive, ref int userCount, ref int userNextId, int userCapacity,
+            string medsPath, int[] medIds, string[] medNames, string[] medManufacturers, int[] medFormIds,
+            int[] medQuantities, double[] medPrices, int[] medShelfLifeDays, bool[] medIsPrescription, ref int medCount, ref int medNextId, int medCapacity)
+        {
+            try
+            {
+                // Спочатку довідник і користувачі, потім ліки — щоб коди форм випуску вже існували[cite: 21]
+                LoadForms(formsPath, formIds, formNames, formActive, ref formCount, ref formNextId, formCapacity);
+                LoadUsers(usersPath, userIds, userLogins, userPasswordHashes, userFullNames, userRoles, userActive, ref userCount, ref userNextId, userCapacity);
                 LoadMedicines(
-                    path, ids, names, manufacturers, formIds,
-                    quantities, prices, shelfLifeDays, isPrescription,
-                    ref count, ref nextId, capacity
+                    medsPath, medIds, medNames, medManufacturers, medFormIds,
+                    medQuantities, medPrices, medShelfLifeDays, medIsPrescription, ref medCount, ref medNextId, medCapacity,
+                    formIds, formCount
                 );
             }
             catch (IOException ex)
             {
                 Console.WriteLine($"Помилка читання файлу: {ex.Message}");
             }
+        }
+
+        static void SaveAllDataFlow(
+            string formsPath, int[] formIds, string[] formNames, bool[] formActive, int formCount,
+            string usersPath, int[] userIds, string[] userLogins, int[] userPasswordHashes, string[] userFullNames,
+            string[] userRoles, bool[] userActive, int userCount,
+            string medsPath, int[] medIds, string[] medNames, string[] medManufacturers, int[] medFormIds,
+            int[] medQuantities, double[] medPrices, int[] medShelfLifeDays, bool[] medIsPrescription, int medCount,
+            string currentRole)
+        {
+            if (!RequireAdmin(currentRole, "збереження даних у файл"))
+            {
+                return;
+            }
+
+            SaveAllData(
+                formsPath, formIds, formNames, formActive, formCount,
+                usersPath, userIds, userLogins, userPasswordHashes, userFullNames,
+                userRoles, userActive, userCount,
+                medsPath, medIds, medNames, medManufacturers, medFormIds,
+                medQuantities, medPrices, medShelfLifeDays, medIsPrescription, medCount
+            );
+        }
+
+        static void LoadAllDataFlow(
+            string formsPath, int[] formIds, string[] formNames, bool[] formActive, ref int formCount, ref int formNextId, int formCapacity,
+            string usersPath, int[] userIds, string[] userLogins, int[] userPasswordHashes, string[] userFullNames,
+            string[] userRoles, bool[] userActive, ref int userCount, ref int userNextId, int userCapacity,
+            string medsPath, int[] medIds, string[] medNames, string[] medManufacturers, int[] medFormIds,
+            int[] medQuantities, double[] medPrices, int[] medShelfLifeDays, bool[] medIsPrescription, ref int medCount, ref int medNextId, int medCapacity,
+            string currentRole)
+        {
+            if (!RequireAdmin(currentRole, "завантаження даних із файлу"))
+            {
+                return;
+            }
+
+            LoadAllData(
+                formsPath, formIds, formNames, formActive, ref formCount, ref formNextId, formCapacity,
+                usersPath, userIds, userLogins, userPasswordHashes, userFullNames,
+                userRoles, userActive, ref userCount, ref userNextId, userCapacity,
+                medsPath, medIds, medNames, medManufacturers, medFormIds,
+                medQuantities, medPrices, medShelfLifeDays, medIsPrescription, ref medCount, ref medNextId, medCapacity
+            );
         }
 
         static void ShowAuthMenu()

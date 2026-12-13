@@ -8,6 +8,7 @@ namespace Pharmacy
     internal class Program
     {
         const string CsvSeparator = ";";
+        const int MaxRejectLog = 200;
 
         static void Main(string[] args)
         {
@@ -204,10 +205,13 @@ namespace Pharmacy
                             break;
 
                         case "9":
-                            ExportMedicinesCsvFlow(
-                                csvPath, medIds, medNames, medManufacturers, medFormIds,
-                                medQuantities, medPrices, medShelfLifeDays, medIsPrescription, medCreatedDates, medCount,
-                                formIds, formNames, formCount, currentRole
+                            CsvExchangeFlow(
+                                csvPath,
+                                medIds, medNames, medManufacturers, medFormIds,
+                                medQuantities, medPrices, medShelfLifeDays, medIsPrescription, medCreatedDates,
+                                ref medCount, ref medNextId, Capacity,
+                                formIds, formNames, formActive, ref formCount, ref formNextId, FormCapacity,
+                                currentRole, ref hasUnsavedChanges
                             );
                             Pause();
                             break;
@@ -349,8 +353,147 @@ namespace Pharmacy
             {
                 return value;
             }
-
             return "\"" + value.Replace("\"", "\"\"") + "\"";
+        }
+
+        static bool TrySplitCsvLine(string line, string separator, out string[] fields)
+        {
+            char sepChar = separator.Length > 0 ? separator[0] : ';';
+            string[] temp = new string[32];
+            int fieldCount = 0;
+
+            StringBuilder current = new StringBuilder();
+            bool inQuotes = false;
+
+            for (int i = 0; i < line.Length; i++)
+            {
+                char ch = line[i];
+
+                if (inQuotes)
+                {
+                    if (ch == '"')
+                    {
+                        if (i + 1 < line.Length && line[i + 1] == '"')
+                        {
+                            current.Append('"');
+                            i++;
+                        }
+                        else
+                        {
+                            inQuotes = false;
+                        }
+                    }
+                    else
+                    {
+                        current.Append(ch);
+                    }
+                }
+                else
+                {
+                    if (ch == '"')
+                    {
+                        if (current.Length == 0)
+                        {
+                            inQuotes = true;
+                        }
+                        else
+                        {
+                            current.Append(ch);
+                        }
+                    }
+                    else if (ch == sepChar)
+                    {
+                        if (fieldCount >= temp.Length)
+                        {
+                            fields = Array.Empty<string>();
+                            return false;
+                        }
+                        temp[fieldCount++] = current.ToString();
+                        current.Clear();
+                    }
+                    else
+                    {
+                        current.Append(ch);
+                    }
+                }
+            }
+
+            if (inQuotes)
+            {
+                fields = Array.Empty<string>();
+                return false;
+            }
+
+            if (fieldCount >= temp.Length)
+            {
+                fields = Array.Empty<string>();
+                return false;
+            }
+
+            temp[fieldCount++] = current.ToString();
+
+            fields = new string[fieldCount];
+            for (int i = 0; i < fieldCount; i++)
+            {
+                fields[i] = temp[i];
+            }
+
+            return true;
+        }
+
+        static void CsvExchangeFlow(
+            string path,
+            int[] ids,
+            string[] names,
+            string[] manufacturers,
+            int[] formIds,
+            int[] quantities,
+            double[] prices,
+            int[] shelfLifeDays,
+            bool[] isPrescription,
+            DateTime[] createdDates,
+            ref int count,
+            ref int nextId,
+            int capacity,
+            int[] dirFormIds,
+            string[] dirFormNames,
+            bool[] dirFormActive,
+            ref int dirFormCount,
+            ref int dirFormNextId,
+            int dirFormCapacity,
+            string currentRole,
+            ref bool hasUnsavedChanges)
+        {
+            if (!RequireAdmin(currentRole, "експорт та імпорт CSV"))
+            {
+                return;
+            }
+
+            Console.WriteLine("=== Обмін даними у форматі CSV ===");
+            Console.WriteLine("1 — експортувати записи у CSV");
+            Console.WriteLine("2 — імпортувати записи з CSV (зі звітом)");
+            Console.WriteLine("0 — скасувати");
+            int action = ReadInt("Ваш вибір: ", 0, 2);
+            Console.WriteLine();
+
+            if (action == 1)
+            {
+                ExportMedicinesCsvFlow(
+                    path, ids, names, manufacturers, formIds,
+                    quantities, prices, shelfLifeDays, isPrescription, createdDates, count,
+                    dirFormIds, dirFormNames, dirFormCount, currentRole
+                );
+            }
+            else if (action == 2)
+            {
+                ImportMedicinesCsvFlow(
+                    path, ids, names, manufacturers, formIds,
+                    quantities, prices, shelfLifeDays, isPrescription, createdDates,
+                    ref count, ref nextId, capacity,
+                    dirFormIds, dirFormNames, dirFormActive, ref dirFormCount, ref dirFormNextId, dirFormCapacity,
+                    currentRole, ref hasUnsavedChanges
+                );
+            }
         }
 
         static void ExportMedicinesCsvFlow(
@@ -418,6 +561,291 @@ namespace Pharmacy
             {
                 Console.WriteLine($"Не вдалося записати CSV: {ex.Message}");
                 Console.WriteLine("Можливо, файл відкритий в Excel або LibreOffice.");
+            }
+        }
+
+        static void AddRejectReason(int[] rejectLines, string[] rejectReasons, ref int rejectCount, int lineNumber, string reason)
+        {
+            if (rejectCount < MaxRejectLog)
+            {
+                rejectLines[rejectCount] = lineNumber;
+                rejectReasons[rejectCount] = reason;
+            }
+            rejectCount++;
+        }
+
+        static void ImportMedicinesCsvFlow(
+            string path,
+            int[] ids,
+            string[] names,
+            string[] manufacturers,
+            int[] formIds,
+            int[] quantities,
+            double[] prices,
+            int[] shelfLifeDays,
+            bool[] isPrescription,
+            DateTime[] createdDates,
+            ref int count,
+            ref int nextId,
+            int capacity,
+            int[] dirFormIds,
+            string[] dirFormNames,
+            bool[] dirFormActive,
+            ref int dirFormCount,
+            ref int dirFormNextId,
+            int dirFormCapacity,
+            string currentRole,
+            ref bool hasUnsavedChanges)
+        {
+            if (!RequireAdmin(currentRole, "імпорт даних із CSV"))
+            {
+                return;
+            }
+
+            Console.WriteLine($"Читання CSV-файлу: {path}");
+
+            string[] lines;
+            try
+            {
+                lines = File.ReadAllLines(path, Encoding.UTF8);
+            }
+            catch (FileNotFoundException)
+            {
+                Console.WriteLine("Файл не знайдено.");
+                return;
+            }
+            catch (DirectoryNotFoundException)
+            {
+                Console.WriteLine("Каталог для CSV-файлу не знайдено.");
+                return;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                Console.WriteLine("Недостатньо прав доступу для читання CSV-файлу.");
+                return;
+            }
+            catch (IOException ex)
+            {
+                Console.WriteLine($"Не вдалося прочитати файл: {ex.Message}");
+                return;
+            }
+
+            int[] rejectLineNumbers = new int[MaxRejectLog];
+            string[] rejectReasons = new string[MaxRejectLog];
+            int rejectCount = 0;
+
+            int readDataLines = 0;
+            int acceptedCount = 0;
+            int maxImportedId = 0;
+
+            int startIndex = 0;
+            if (lines.Length > 0)
+            {
+                string firstRaw = lines[0].TrimStart('\uFEFF');
+                if (TrySplitCsvLine(firstRaw, CsvSeparator, out string[] firstParts) && firstParts.Length > 0)
+                {
+                    string firstCol = firstParts[0].Trim();
+                    if (!int.TryParse(firstCol, NumberStyles.Integer, CultureInfo.InvariantCulture, out _))
+                    {
+                        startIndex = 1;
+                    }
+                }
+            }
+
+            for (int i = startIndex; i < lines.Length; i++)
+            {
+                int lineNumber = i + 1;
+                string rawLine = lines[i].TrimStart('\uFEFF');
+
+                if (rawLine.Trim().Length == 0)
+                {
+                    continue;
+                }
+
+                readDataLines++;
+
+                if (!TrySplitCsvLine(rawLine, CsvSeparator, out string[] parts))
+                {
+                    AddRejectReason(rejectLineNumbers, rejectReasons, ref rejectCount, lineNumber, "некоректні лапки у рядку CSV");
+                    continue;
+                }
+
+                if (parts.Length != 10 && parts.Length != 9)
+                {
+                    AddRejectReason(
+                        rejectLineNumbers,
+                        rejectReasons,
+                        ref rejectCount,
+                        lineNumber,
+                        $"полів {parts.Length} замість 10"
+                    );
+                    continue;
+                }
+
+                string idRaw = parts[0].Trim();
+                if (!int.TryParse(idRaw, NumberStyles.Integer, CultureInfo.InvariantCulture, out int id) || id <= 0)
+                {
+                    AddRejectReason(rejectLineNumbers, rejectReasons, ref rejectCount, lineNumber, $"«{idRaw}» не є коректним кодом");
+                    continue;
+                }
+
+                string name = Normalize(parts[1]);
+                if (name.Length < 2 || name.Length > 60)
+                {
+                    AddRejectReason(rejectLineNumbers, rejectReasons, ref rejectCount, lineNumber, "некоректна назва препарату");
+                    continue;
+                }
+
+                string manufacturer = Normalize(parts[2]);
+                if (manufacturer.Length < 2 || manufacturer.Length > 40)
+                {
+                    AddRejectReason(rejectLineNumbers, rejectReasons, ref rejectCount, lineNumber, "некоректний виробник");
+                    continue;
+                }
+
+                string formIdRaw = parts[3].Trim();
+                if (!int.TryParse(formIdRaw, NumberStyles.Integer, CultureInfo.InvariantCulture, out int formId) || formId <= 0)
+                {
+                    AddRejectReason(rejectLineNumbers, rejectReasons, ref rejectCount, lineNumber, $"«{formIdRaw}» не є кодом форми");
+                    continue;
+                }
+
+                int formIdx = FindFormIndexById(dirFormIds, dirFormCount, formId);
+                if (formIdx < 0)
+                {
+                    string formNameCandidate = Normalize(parts[4]);
+                    if (formNameCandidate.Length >= 2 &&
+                        !IsFormNameDuplicate(dirFormNames, dirFormCount, formNameCandidate) &&
+                        dirFormCount < dirFormCapacity)
+                    {
+                        dirFormIds[dirFormCount] = formId;
+                        dirFormNames[dirFormCount] = formNameCandidate;
+                        dirFormActive[dirFormCount] = true;
+                        dirFormCount++;
+                        if (formId >= dirFormNextId)
+                        {
+                            dirFormNextId = formId + 1;
+                        }
+                        formIdx = dirFormCount - 1;
+                    }
+                    else
+                    {
+                        AddRejectReason(
+                            rejectLineNumbers,
+                            rejectReasons,
+                            ref rejectCount,
+                            lineNumber,
+                            $"код форми {formId} відсутній у довіднику"
+                        );
+                        continue;
+                    }
+                }
+
+                string qtyRaw = parts[5].Trim();
+                if (!int.TryParse(qtyRaw, NumberStyles.Integer, CultureInfo.InvariantCulture, out int quantity) ||
+                    quantity < 0 || quantity > 100000)
+                {
+                    AddRejectReason(rejectLineNumbers, rejectReasons, ref rejectCount, lineNumber, $"«{qtyRaw}» не є коректною кількістю");
+                    continue;
+                }
+
+                string priceRaw = parts[6].Trim().Replace(',', '.');
+                if (!double.TryParse(priceRaw, NumberStyles.Float, CultureInfo.InvariantCulture, out double price) ||
+                    double.IsNaN(price) || double.IsInfinity(price) || price < 0.0 || price > 1000000.0)
+                {
+                    AddRejectReason(rejectLineNumbers, rejectReasons, ref rejectCount, lineNumber, $"«{parts[6].Trim()}» не є коректною ціною");
+                    continue;
+                }
+
+                string shelfRaw = parts[7].Trim();
+                if (!int.TryParse(shelfRaw, NumberStyles.Integer, CultureInfo.InvariantCulture, out int shelfLife) ||
+                    shelfLife < 0 || shelfLife > 3650)
+                {
+                    AddRejectReason(rejectLineNumbers, rejectReasons, ref rejectCount, lineNumber, $"«{shelfRaw}» не є коректним терміном придатності");
+                    continue;
+                }
+
+                string rxRaw = parts[8].Trim().ToLowerInvariant();
+                bool isRx;
+                if (rxRaw == "1" || rxRaw == "так" || rxRaw == "true")
+                {
+                    isRx = true;
+                }
+                else if (rxRaw == "0" || rxRaw == "ні" || rxRaw == "false")
+                {
+                    isRx = false;
+                }
+                else
+                {
+                    AddRejectReason(rejectLineNumbers, rejectReasons, ref rejectCount, lineNumber, $"«{parts[8].Trim()}» не є ознакою рецептурності (0/1)");
+                    continue;
+                }
+
+                DateTime dateValue = DateTime.Today;
+                if (parts.Length == 10)
+                {
+                    string dateRaw = parts[9].Trim();
+                    if (!DateTime.TryParseExact(
+                            dateRaw,
+                            "dd.MM.yyyy",
+                            CultureInfo.InvariantCulture,
+                            DateTimeStyles.None,
+                            out dateValue))
+                    {
+                        AddRejectReason(rejectLineNumbers, rejectReasons, ref rejectCount, lineNumber, $"дата «{dateRaw}» не існує або має невірний формат");
+                        continue;
+                    }
+                }
+
+                if (count >= capacity)
+                {
+                    AddRejectReason(rejectLineNumbers, rejectReasons, ref rejectCount, lineNumber, "переповнення сховища (досягнуто Capacity)");
+                    continue;
+                }
+
+                ids[count] = id;
+                names[count] = name;
+                manufacturers[count] = manufacturer;
+                formIds[count] = formId;
+                quantities[count] = quantity;
+                prices[count] = price;
+                shelfLifeDays[count] = shelfLife;
+                isPrescription[count] = isRx;
+                createdDates[count] = dateValue;
+
+                count++;
+                acceptedCount++;
+
+                if (id > maxImportedId)
+                {
+                    maxImportedId = id;
+                }
+            }
+
+            if (maxImportedId >= nextId)
+            {
+                nextId = maxImportedId + 1;
+            }
+
+            if (acceptedCount > 0)
+            {
+                hasUnsavedChanges = true;
+            }
+
+            Console.WriteLine("=== Звіт про імпорт CSV ===");
+            Console.WriteLine($"Прочитано рядків: {readDataLines}");
+            Console.WriteLine($"Прийнято:         {acceptedCount}");
+            Console.WriteLine($"Відкинуто:        {rejectCount}");
+
+            int shownRejects = rejectCount < MaxRejectLog ? rejectCount : MaxRejectLog;
+            for (int r = 0; r < shownRejects; r++)
+            {
+                Console.WriteLine($"  рядок {rejectLineNumbers[r]}: {rejectReasons[r]}");
+            }
+
+            if (rejectCount > MaxRejectLog)
+            {
+                Console.WriteLine($"  ... ще відкинуто рядків: {rejectCount - MaxRejectLog}");
             }
         }
 
@@ -1444,7 +1872,7 @@ namespace Pharmacy
             {
                 Console.WriteLine("7  — зберегти у файл");
                 Console.WriteLine("8  — завантажити з файлу");
-                Console.WriteLine("9  — експорт у CSV");
+                Console.WriteLine("9  — експорт / імпорт CSV");
                 Console.WriteLine("10 — додати лікарський засіб");
                 Console.WriteLine("11 — заповнити тестовими даними (довідник і ліки)");
             }

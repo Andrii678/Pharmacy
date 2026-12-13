@@ -13,7 +13,6 @@ namespace Pharmacy
         static void Main(string[] args)
         {
             Console.OutputEncoding = Encoding.UTF8;
-            // Console.InputEncoding = Encoding.UTF8;
 
             const int Capacity = 100;
             double[] values = new double[Capacity];
@@ -300,6 +299,16 @@ namespace Pharmacy
                             Pause();
                             break;
 
+                        case "20":
+                            RemoveValueAtFlow(values, ref count, Capacity, currentRole, ref hasUnsavedChanges);
+                            Pause();
+                            break;
+
+                        case "21":
+                            ShowStatisticsFlow(values, count, currentRole);
+                            Pause();
+                            break;
+
                         case "99":
                             PromptSaveIfNeeded(
                                 hasUnsavedChanges,
@@ -334,6 +343,52 @@ namespace Pharmacy
                             break;
                     }
                 }
+            }
+        }
+
+        static bool RemoveValueAt(double[] values, ref int count, int index, int capacity)
+        {
+            if (values == null || count <= 0 || index < 0 || index >= count || values.Length < capacity || count > capacity)
+            {
+                return false;
+            }
+
+            for (int i = index; i < count - 1; i++)
+            {
+                values[i] = values[i + 1];
+            }
+
+            values[count - 1] = 0.0;
+            count--;
+            return true;
+        }
+
+        static void RemoveValueAtFlow(double[] values, ref int count, int capacity, string currentRole, ref bool hasUnsavedChanges)
+        {
+            if (!RequireAdmin(currentRole, "видалення значення з масиву за індексом"))
+            {
+                return;
+            }
+
+            if (values == null || count <= 0)
+            {
+                Console.WriteLine("Масив порожній — видаляти нічого.");
+                return;
+            }
+
+            PrintValuesTable(values, count, currentRole);
+            int number = ReadInt($"Введіть номер позиції для видалення (1..{count}): ", 1, count);
+            int index = number - 1;
+
+            double removedValue = values[index];
+            if (RemoveValueAt(values, ref count, index, capacity))
+            {
+                hasUnsavedChanges = true;
+                Console.WriteLine($"Видалено позицію №{number} зі значенням {removedValue:F2}. Залишилось елементів: {count}.");
+            }
+            else
+            {
+                Console.WriteLine("Помилка: не вдалося видалити елемент за вказаним індексом.");
             }
         }
 
@@ -1974,6 +2029,13 @@ namespace Pharmacy
 
             Console.WriteLine("18 — дослід із кодами символів та UTF-8");
             Console.WriteLine("19 — змінити пароль");
+
+            if (isAdmin)
+            {
+                Console.WriteLine("20 — видалити значення з масиву за номером");
+                Console.WriteLine("21 — статистика значень масиву");
+            }
+
             Console.WriteLine("99 — вийти з облікового запису");
             Console.WriteLine("0  — вихід");
             Console.Write("Ваш вибір: ");
@@ -3506,4 +3568,4 @@ namespace Pharmacy
             Console.WriteLine($"{grandTotal,10}");
         }
     }
-} 
+}

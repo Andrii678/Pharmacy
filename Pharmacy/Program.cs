@@ -99,51 +99,52 @@ namespace Pharmacy
                     break;
                 }
 
+                string currentRole = userRoles[currentUserIndex];
                 bool running = true;
 
                 while (running)
                 {
-                    ShowMenu();
+                    ShowMenuForRole(userLogins[currentUserIndex], currentRole);
                     string choice = Normalize(Console.ReadLine());
                     Console.WriteLine();
 
                     switch (choice)
                     {
                         case "1":
-                            ShowAbout();
+                            ShowAbout(currentRole);
                             Pause();
                             break;
 
                         case "2":
-                            RunPriceTabulation();
+                            RunPriceTabulation(currentRole);
                             Pause();
                             break;
 
                         case "3":
-                            RunSalesTable();
+                            RunSalesTable(currentRole);
                             Pause();
                             break;
 
                         case "4":
-                            AddItemFlow(values, ref count, Capacity);
+                            AddItemFlow(values, ref count, Capacity, currentRole);
                             Pause();
                             break;
 
                         case "5":
-                            PrintValuesTable(values, count);
+                            PrintValuesTable(values, count, currentRole);
                             Pause();
                             break;
 
                         case "6":
                             ShowPivotTableFlow(
                                 medFormIds, medQuantities, medPrices, medIsPrescription, medCount,
-                                formIds, formNames, formActive, formCount
+                                formIds, formNames, formActive, formCount, currentRole
                             );
                             Pause();
                             break;
 
                         case "7":
-                            ShowStatisticsFlow(values, count);
+                            ShowStatisticsFlow(values, count, currentRole);
                             Pause();
                             break;
 
@@ -152,7 +153,7 @@ namespace Pharmacy
                                 medIds, medNames, medManufacturers, medFormIds,
                                 medQuantities, medPrices, medShelfLifeDays, medIsPrescription,
                                 medCount,
-                                formIds, formNames, formCount
+                                formIds, formNames, formCount, currentRole
                             );
                             Pause();
                             break;
@@ -162,7 +163,7 @@ namespace Pharmacy
                                 medIds, medNames, medManufacturers, medFormIds,
                                 medQuantities, medPrices, medShelfLifeDays, medIsPrescription,
                                 ref medCount, ref medNextId, Capacity,
-                                formIds, formNames, formActive, formCount
+                                formIds, formNames, formActive, formCount, currentRole
                             );
                             Pause();
                             break;
@@ -172,7 +173,8 @@ namespace Pharmacy
                                 medIds, medNames, medManufacturers, medFormIds,
                                 medQuantities, medPrices, medShelfLifeDays, medIsPrescription,
                                 ref medCount, ref medNextId, Capacity,
-                                formIds, formNames, formActive, ref formCount, ref formNextId, FormCapacity
+                                formIds, formNames, formActive, ref formCount, ref formNextId, FormCapacity,
+                                currentRole
                             );
                             Pause();
                             break;
@@ -182,7 +184,7 @@ namespace Pharmacy
                                 medIds, medNames, medManufacturers, medFormIds,
                                 medQuantities, medPrices, medShelfLifeDays, medIsPrescription,
                                 medCount,
-                                formIds, formNames, formCount
+                                formIds, formNames, formCount, currentRole
                             );
                             Pause();
                             break;
@@ -192,7 +194,7 @@ namespace Pharmacy
                                 medIds, medNames, medManufacturers, medFormIds,
                                 medQuantities, medPrices, medShelfLifeDays, medIsPrescription,
                                 medCount,
-                                formIds, formNames, formCount
+                                formIds, formNames, formCount, currentRole
                             );
                             Pause();
                             break;
@@ -202,7 +204,7 @@ namespace Pharmacy
                                 medIds, medNames, medManufacturers, medFormIds,
                                 medQuantities, medPrices, medShelfLifeDays, medIsPrescription,
                                 medCount,
-                                formIds, formNames, formActive, formCount
+                                formIds, formNames, formActive, formCount, currentRole
                             );
                             Pause();
                             break;
@@ -212,26 +214,31 @@ namespace Pharmacy
                                 medIds, medNames, medManufacturers, medFormIds,
                                 medQuantities, medPrices, medShelfLifeDays, medIsPrescription,
                                 ref medCount,
-                                formIds, formNames, formCount
+                                formIds, formNames, formCount, currentRole
                             );
                             Pause();
                             break;
 
                         case "15":
-                            ShowMedicinesSummaryFlow(medIds, medPrices, medShelfLifeDays, medCount);
+                            ShowMedicinesSummaryFlow(medIds, medPrices, medShelfLifeDays, medCount, currentRole);
                             Pause();
                             break;
 
                         case "16":
                             ManageFormsMenuFlow(
                                 formIds, formNames, formActive, ref formCount, ref formNextId, FormCapacity,
-                                medFormIds, medCount
+                                medFormIds, medCount, currentRole
                             );
                             Pause();
                             break;
 
                         case "17":
-                            RunCharCodeResearch();
+                            RunCharCodeResearch(currentRole);
+                            Pause();
+                            break;
+
+                        case "18":
+                            ChangePasswordFlow(userLogins, userPasswordHashes, currentUserIndex, currentRole);
                             Pause();
                             break;
 
@@ -263,6 +270,50 @@ namespace Pharmacy
             Console.WriteLine("2 — зареєструватися");
             Console.WriteLine("0 — вихід");
             Console.Write("Ваш вибір: ");
+        }
+
+        static bool IsAdminRole(string? role)
+        {
+            return !string.IsNullOrWhiteSpace(role) &&
+                   Normalize(role).ToLowerInvariant() == "адміністратор";
+        }
+
+        static bool HasAuthenticatedRole(string? role)
+        {
+            if (string.IsNullOrWhiteSpace(role))
+            {
+                return false;
+            }
+
+            string normalized = Normalize(role).ToLowerInvariant();
+            return normalized == "користувач" || normalized == "адміністратор";
+        }
+
+        static bool RequireAuthenticated(string? role)
+        {
+            if (!HasAuthenticatedRole(role))
+            {
+                Console.WriteLine("Доступ заборонено: спочатку увійдіть у систему.");
+                return false;
+            }
+
+            return true;
+        }
+
+        static bool RequireAdmin(string? role, string actionDescription)
+        {
+            if (!RequireAuthenticated(role))
+            {
+                return false;
+            }
+
+            if (!IsAdminRole(role))
+            {
+                Console.WriteLine($"Відмова у доступі: дія «{actionDescription}» доступна лише адміністратору.");
+                return false;
+            }
+
+            return true;
         }
 
         static int PasswordHash(string password)
@@ -437,8 +488,56 @@ namespace Pharmacy
             return -1;
         }
 
-        static void RunCharCodeResearch()
+        static void ChangePasswordFlow(
+            string[] userLogins,
+            int[] userPasswordHashes,
+            int currentUserIndex,
+            string currentRole)
         {
+            if (!RequireAuthenticated(currentRole))
+            {
+                return;
+            }
+
+            Console.WriteLine("=== Зміна пароля ===");
+            if (currentUserIndex < 0 || userPasswordHashes == null || currentUserIndex >= userPasswordHashes.Length)
+            {
+                Console.WriteLine("Помилка: не вдалося визначити активного користувача.");
+                return;
+            }
+
+            string currentPassword = ReadPassword("Введіть поточний пароль: ");
+            if (PasswordHash(currentPassword) != userPasswordHashes[currentUserIndex])
+            {
+                Console.WriteLine("Помилка: поточний пароль неправильний.");
+                return;
+            }
+
+            string newPassword1 = ReadPassword("Введіть новий пароль (не коротший за 4 символи): ");
+            if (newPassword1.Length < 4)
+            {
+                Console.WriteLine("Помилка: новий пароль закороткий (мінімум 4 символи).");
+                return;
+            }
+
+            string newPassword2 = ReadPassword("Повторіть новий пароль: ");
+            if (newPassword1 != newPassword2)
+            {
+                Console.WriteLine("Помилка: паролі не збігаються.");
+                return;
+            }
+
+            userPasswordHashes[currentUserIndex] = PasswordHash(newPassword1);
+            Console.WriteLine($"Пароль для користувача {userLogins[currentUserIndex]} успішно змінено.");
+        }
+
+        static void RunCharCodeResearch(string currentRole)
+        {
+            if (!RequireAuthenticated(currentRole))
+            {
+                return;
+            }
+
             Console.WriteLine("=== Дослідження кодів символів та обсягу в UTF-8 ===");
             Console.Write("Введіть рядок для аналізу: ");
             string text = Console.ReadLine() ?? string.Empty;
@@ -595,28 +694,51 @@ namespace Pharmacy
             }
         }
 
-        static void ShowMenu()
+        static void ShowMenuForRole(string currentLogin, string currentRole)
         {
-            Console.WriteLine("=== Аптека ===");
-            Console.WriteLine("1 — довідка про тему та сутність");
-            Console.WriteLine("2 — табулювання вартості за кількістю/обсягом");
-            Console.WriteLine("3 — таблиця продажів/видач");
-            Console.WriteLine("4 — додати значення в масив");
-            Console.WriteLine("5 — показати всі значення таблицею");
-            Console.WriteLine("6 — зведена таблиця (форми випуску × рецепт)");
-            Console.WriteLine("7 — показати статистику");
-            Console.WriteLine("8 — показати всі лікарські засоби таблицею");
-            Console.WriteLine("9 — додати лікарський засіб");
-            Console.WriteLine("10 — заповнити тестовими даними (довідник і ліки)");
+            bool isAdmin = IsAdminRole(currentRole);
+
+            Console.WriteLine($"=== Аптека === ({currentLogin} | роль: {currentRole})");
+            Console.WriteLine("1  — довідка про тему та сутність");
+
+            if (isAdmin)
+            {
+                Console.WriteLine("2  — табулювання вартості за кількістю/обсягом");
+                Console.WriteLine("3  — таблиця продажів/видач");
+                Console.WriteLine("4  — додати значення в масив");
+            }
+
+            Console.WriteLine("5  — показати всі значення таблицею");
+            Console.WriteLine("6  — зведена таблиця (форми випуску × рецепт)");
+            Console.WriteLine("7  — показати статистику");
+            Console.WriteLine("8  — показати всі лікарські засоби таблицею");
+
+            if (isAdmin)
+            {
+                Console.WriteLine("9  — додати лікарський засіб");
+                Console.WriteLine("10 — заповнити тестовими даними (довідник і ліки)");
+            }
+
             Console.WriteLine("11 — пошук ліків за текстовими полями");
             Console.WriteLine("12 — пошук ліків за діапазоном ціни");
-            Console.WriteLine("13 — змінити лікарський засіб за кодом");
-            Console.WriteLine("14 — видалити лікарський засіб за кодом");
+
+            if (isAdmin)
+            {
+                Console.WriteLine("13 — змінити лікарський засіб за кодом");
+                Console.WriteLine("14 — видалити лікарський засіб за кодом");
+            }
+
             Console.WriteLine("15 — підсумки по лікарських засобах");
-            Console.WriteLine("16 — довідник «Форма випуску»");
+
+            if (isAdmin)
+            {
+                Console.WriteLine("16 — довідник «Форма випуску»");
+            }
+
             Console.WriteLine("17 — дослід із кодами символів та UTF-8");
+            Console.WriteLine("18 — змінити пароль");
             Console.WriteLine("99 — вийти з облікового запису");
-            Console.WriteLine("0 — вихід");
+            Console.WriteLine("0  — вихід");
             Console.Write("Ваш вибір: ");
         }
 
@@ -628,8 +750,13 @@ namespace Pharmacy
             Console.Clear();
         }
 
-        static void ShowAbout()
+        static void ShowAbout(string currentRole)
         {
+            if (!RequireAuthenticated(currentRole))
+            {
+                return;
+            }
+
             Console.WriteLine("=== Довідка: Варіант 10 — Аптека ===");
             Console.WriteLine("Головна сутність: Лікарський засіб");
             Console.WriteLine("Довідник: Форма випуску (код, назва, чи активний)");
@@ -754,8 +881,14 @@ namespace Pharmacy
             bool[] formActive,
             ref int formCount,
             ref int formNextId,
-            int formCapacity)
+            int formCapacity,
+            string currentRole)
         {
+            if (!RequireAdmin(currentRole, "додавання форми випуску"))
+            {
+                return;
+            }
+
             if (formCount >= formCapacity)
             {
                 Console.WriteLine("Довідник форм випуску заповнений (досягнуто ліміту).");
@@ -785,8 +918,14 @@ namespace Pharmacy
             bool[] formActive,
             int formCount,
             int[] medFormIds,
-            int medCount)
+            int medCount,
+            string currentRole)
         {
+            if (!RequireAdmin(currentRole, "зміна статусу форми випуску"))
+            {
+                return;
+            }
+
             if (formCount <= 0)
             {
                 Console.WriteLine("Довідник порожній — змінювати нічого.");
@@ -830,8 +969,14 @@ namespace Pharmacy
             ref int formNextId,
             int formCapacity,
             int[] medFormIds,
-            int medCount)
+            int medCount,
+            string currentRole)
         {
+            if (!RequireAdmin(currentRole, "керування довідником форм випуску"))
+            {
+                return;
+            }
+
             while (true)
             {
                 Console.WriteLine("=== Довідник: Форма випуску ===");
@@ -850,10 +995,10 @@ namespace Pharmacy
                         PrintFormsTable(formIds, formNames, formActive, formCount, onlyActive: false);
                         break;
                     case "2":
-                        AddFormFlow(formIds, formNames, formActive, ref formCount, ref formNextId, formCapacity);
+                        AddFormFlow(formIds, formNames, formActive, ref formCount, ref formNextId, formCapacity, currentRole);
                         break;
                     case "3":
-                        ToggleFormActiveFlow(formIds, formNames, formActive, formCount, medFormIds, medCount);
+                        ToggleFormActiveFlow(formIds, formNames, formActive, formCount, medFormIds, medCount, currentRole);
                         break;
                     case "0":
                         return;
@@ -1065,8 +1210,14 @@ namespace Pharmacy
             int[] formIds,
             string[] formNames,
             bool[] formActive,
-            int formCount)
+            int formCount,
+            string currentRole)
         {
+            if (!RequireAuthenticated(currentRole))
+            {
+                return;
+            }
+
             if (formCount <= 0)
             {
                 Console.WriteLine("Довідник форм випуску порожній. Спочатку додайте хоча б одну форму випуску (пункт 16 або 10).");
@@ -1144,8 +1295,14 @@ namespace Pharmacy
             int[] dirFormIds,
             string[] dirFormNames,
             bool[] dirFormActive,
-            int dirFormCount)
+            int dirFormCount,
+            string currentRole)
         {
+            if (!RequireAdmin(currentRole, "додавання лікарського засобу"))
+            {
+                return;
+            }
+
             if (count >= capacity)
             {
                 Console.WriteLine("Сховище заповнене (досягнуто Capacity). Новий запис додати неможливо.");
@@ -1193,8 +1350,14 @@ namespace Pharmacy
             int count,
             int[] dirFormIds,
             string[] dirFormNames,
-            int dirFormCount)
+            int dirFormCount,
+            string currentRole)
         {
+            if (!RequireAuthenticated(currentRole))
+            {
+                return;
+            }
+
             Console.WriteLine("=== Реєстр лікарських засобів ===");
             if (ids == null || count <= 0)
             {
@@ -1254,8 +1417,14 @@ namespace Pharmacy
             bool[] dirFormActive,
             ref int dirFormCount,
             ref int dirFormNextId,
-            int dirFormCapacity)
+            int dirFormCapacity,
+            string currentRole)
         {
+            if (!RequireAdmin(currentRole, "заповнення тестовими даними"))
+            {
+                return;
+            }
+
             string[] initialForms = { "Таблетки", "Капсули", "Сироп", "Краплі", "Мазь" };
             int addedForms = 0;
             for (int i = 0; i < initialForms.Length && dirFormCount < dirFormCapacity; i++)
@@ -1330,8 +1499,14 @@ namespace Pharmacy
             int[] ids, string[] names, string[] manufacturers, int[] formIds,
             int[] quantities, double[] prices, int[] shelfLifeDays, bool[] isPrescription,
             int count,
-            int[] dirFormIds, string[] dirFormNames, int dirFormCount)
+            int[] dirFormIds, string[] dirFormNames, int dirFormCount,
+            string currentRole)
         {
+            if (!RequireAuthenticated(currentRole))
+            {
+                return;
+            }
+
             Console.WriteLine("=== Пошук ліків за текстовими полями ===");
             if (count <= 0)
             {
@@ -1405,8 +1580,14 @@ namespace Pharmacy
             int[] ids, string[] names, string[] manufacturers, int[] formIds,
             int[] quantities, double[] prices, int[] shelfLifeDays, bool[] isPrescription,
             int count,
-            int[] dirFormIds, string[] dirFormNames, int dirFormCount)
+            int[] dirFormIds, string[] dirFormNames, int dirFormCount,
+            string currentRole)
         {
+            if (!RequireAuthenticated(currentRole))
+            {
+                return;
+            }
+
             Console.WriteLine("=== Пошук ліків за діапазоном ціни ===");
             if (count <= 0)
             {
@@ -1533,8 +1714,14 @@ namespace Pharmacy
             int[] ids, string[] names, string[] manufacturers, int[] formIds,
             int[] quantities, double[] prices, int[] shelfLifeDays, bool[] isPrescription,
             int count,
-            int[] dirFormIds, string[] dirFormNames, bool[] dirFormActive, int dirFormCount)
+            int[] dirFormIds, string[] dirFormNames, bool[] dirFormActive, int dirFormCount,
+            string currentRole)
         {
+            if (!RequireAdmin(currentRole, "зміна лікарського засобу"))
+            {
+                return;
+            }
+
             Console.WriteLine("=== Зміна лікарського засобу ===");
             if (count <= 0)
             {
@@ -1573,8 +1760,14 @@ namespace Pharmacy
             int[] ids, string[] names, string[] manufacturers, int[] formIds,
             int[] quantities, double[] prices, int[] shelfLifeDays, bool[] isPrescription,
             ref int count,
-            int[] dirFormIds, string[] dirFormNames, int dirFormCount)
+            int[] dirFormIds, string[] dirFormNames, int dirFormCount,
+            string currentRole)
         {
+            if (!RequireAdmin(currentRole, "видалення лікарського засобу"))
+            {
+                return;
+            }
+
             Console.WriteLine("=== Видалення лікарського засобу ===");
             if (count <= 0)
             {
@@ -1674,8 +1867,13 @@ namespace Pharmacy
             averagePrice = sum / count;
         }
 
-        static void ShowMedicinesSummaryFlow(int[] ids, double[] prices, int[] shelfLifeDays, int count)
+        static void ShowMedicinesSummaryFlow(int[] ids, double[] prices, int[] shelfLifeDays, int count, string currentRole)
         {
+            if (!RequireAuthenticated(currentRole))
+            {
+                return;
+            }
+
             Console.WriteLine("=== Підсумки по лікарських засобах ===");
             if (count <= 0)
             {
@@ -1722,8 +1920,13 @@ namespace Pharmacy
             }
         }
 
-        static void AddItemFlow(double[] values, ref int count, int capacity)
+        static void AddItemFlow(double[] values, ref int count, int capacity, string currentRole)
         {
+            if (!RequireAdmin(currentRole, "додавання значення в масив"))
+            {
+                return;
+            }
+
             if (count >= capacity)
             {
                 Console.WriteLine("Сховище заповнене (досягнуто Capacity). Новий запис додати неможливо.");
@@ -1752,8 +1955,13 @@ namespace Pharmacy
             return true;
         }
 
-        static void PrintValuesTable(double[] values, int count)
+        static void PrintValuesTable(double[] values, int count, string currentRole)
         {
+            if (!RequireAuthenticated(currentRole))
+            {
+                return;
+            }
+
             Console.WriteLine("=== Список значень ===");
             if (values == null || count <= 0)
             {
@@ -1771,8 +1979,13 @@ namespace Pharmacy
             Console.WriteLine($"Усього елементів: {count}");
         }
 
-        static void ShowStatisticsFlow(double[] values, int count)
+        static void ShowStatisticsFlow(double[] values, int count, string currentRole)
         {
+            if (!RequireAuthenticated(currentRole))
+            {
+                return;
+            }
+
             Console.WriteLine("=== Статистика значень ===");
             if (values == null || count <= 0)
             {
@@ -1874,8 +2087,13 @@ namespace Pharmacy
             }
         }
 
-        static void RunPriceTabulation()
+        static void RunPriceTabulation(string currentRole)
         {
+            if (!RequireAdmin(currentRole, "табулювання вартості"))
+            {
+                return;
+            }
+
             Console.WriteLine("=== Табулювання вартості за кількістю упаковок ===");
             double unitPrice = 120.0;
             Console.WriteLine($"Базова ціна 1 упаковки: {unitPrice:F2} грн.");
@@ -1917,8 +2135,13 @@ namespace Pharmacy
             }
         }
 
-        static void RunSalesTable()
+        static void RunSalesTable(string currentRole)
         {
+            if (!RequireAdmin(currentRole, "таблиця продажів/видач"))
+            {
+                return;
+            }
+
             Console.WriteLine("=== Таблиця продажів/видач ===");
             int rows = ReadInt("Введіть кількість рядків: ", 1, 100);
             int cols = ReadInt("Введіть кількість стовпців: ", 1, 20);

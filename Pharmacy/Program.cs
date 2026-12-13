@@ -165,6 +165,11 @@ namespace Pharmacy
                         Pause();
                         break;
 
+                    case "17":
+                        RunCharCodeResearch();
+                        Pause();
+                        break;
+
                     case "0":
                         running = false;
                         Console.WriteLine("Роботу завершено. До побачення!");
@@ -176,6 +181,37 @@ namespace Pharmacy
                         break;
                 }
             }
+        }
+
+        static void RunCharCodeResearch()
+        {
+            Console.WriteLine("=== Дослідження кодів символів та обсягу в UTF-8 ===");
+            Console.Write("Введіть рядок для аналізу: ");
+            string text = Console.ReadLine() ?? string.Empty;
+
+            if (text.Length == 0)
+            {
+                Console.WriteLine("Рядок порожній: 0 символів, 0 байтів у UTF-8.");
+                return;
+            }
+
+            Console.WriteLine($"{"Символ",8} {"Код (int)",12} {"Байтів UTF-8",14}");
+            Console.WriteLine(new string('-', 36));
+
+            for (int i = 0; i < text.Length; i++)
+            {
+                char ch = text[i];
+                int code = (int)ch;
+                int charBytes = Encoding.UTF8.GetByteCount(new char[] { ch });
+                string displayChar = char.IsControl(ch) ? $"[ctrl {(int)ch}]" : ch.ToString();
+                Console.WriteLine($"{displayChar,8} {code,12} {charBytes,14}");
+            }
+
+            int totalChars = text.Length;
+            int totalUtf8Bytes = Encoding.UTF8.GetByteCount(text);
+
+            Console.WriteLine(new string('-', 36));
+            Console.WriteLine($"Підсумок: символів (Length) = {totalChars}, байтів у UTF-8 = {totalUtf8Bytes}.");
         }
 
         static string Normalize(string? input)
@@ -324,6 +360,7 @@ namespace Pharmacy
             Console.WriteLine("14 — видалити лікарський засіб за кодом");
             Console.WriteLine("15 — підсумки по лікарських засобах");
             Console.WriteLine("16 — довідник «Форма випуску»");
+            Console.WriteLine("17 — дослід із кодами символів та UTF-8");
             Console.WriteLine("0 — вихід");
             Console.Write("Ваш вибір: ");
         }

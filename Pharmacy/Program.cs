@@ -51,8 +51,9 @@ namespace Pharmacy
             );
 
             string formsPath = PathTo("forms.txt");
-            string medsPath = PathTo("medicines.txt");
             string usersPath = PathTo("users.txt");
+            string medsPath = PathTo("medicines.txt");
+            bool hasUnsavedChanges = false;
 
             Console.WriteLine("Повні шляхи до файлів даних:");
             Console.WriteLine($"  Довідник форм випуску: {formsPath}");
@@ -65,7 +66,8 @@ namespace Pharmacy
                 usersPath, userIds, userLogins, userPasswordHashes, userFullNames, userRoles, userActive,
                 ref userCount, ref userNextId, UserCapacity,
                 medsPath, medIds, medNames, medManufacturers, medFormIds,
-                medQuantities, medPrices, medShelfLifeDays, medIsPrescription, ref medCount, ref medNextId, Capacity
+                medQuantities, medPrices, medShelfLifeDays, medIsPrescription, ref medCount, ref medNextId, Capacity,
+                ref hasUnsavedChanges
             );
             Console.WriteLine();
 
@@ -97,12 +99,20 @@ namespace Pharmacy
                         case "2":
                             RegisterUserFlow(
                                 userIds, userLogins, userPasswordHashes, userFullNames, userRoles, userActive,
-                                ref userCount, ref userNextId, UserCapacity
+                                ref userCount, ref userNextId, UserCapacity, ref hasUnsavedChanges
                             );
                             Pause();
                             break;
 
                         case "0":
+                            PromptSaveIfNeeded(
+                                hasUnsavedChanges,
+                                formsPath, formIds, formNames, formActive, formCount,
+                                usersPath, userIds, userLogins, userPasswordHashes, userFullNames, userRoles, userActive, userCount,
+                                medsPath, medIds, medNames, medManufacturers, medFormIds,
+                                medQuantities, medPrices, medShelfLifeDays, medIsPrescription, medCount,
+                                ref hasUnsavedChanges
+                            );
                             appRunning = false;
                             Console.WriteLine("Роботу завершено. До побачення!");
                             break;
@@ -124,7 +134,7 @@ namespace Pharmacy
 
                 while (running)
                 {
-                    ShowMenuForRole(userLogins[currentUserIndex], currentRole);
+                    ShowMenuForRole(userLogins[currentUserIndex], currentRole, hasUnsavedChanges);
                     string choice = Normalize(Console.ReadLine());
                     Console.WriteLine();
 
@@ -146,7 +156,7 @@ namespace Pharmacy
                             break;
 
                         case "4":
-                            AddItemFlow(values, ref count, Capacity, currentRole);
+                            AddItemFlow(values, ref count, Capacity, currentRole, ref hasUnsavedChanges);
                             Pause();
                             break;
 
@@ -169,7 +179,7 @@ namespace Pharmacy
                                 usersPath, userIds, userLogins, userPasswordHashes, userFullNames, userRoles, userActive, userCount,
                                 medsPath, medIds, medNames, medManufacturers, medFormIds,
                                 medQuantities, medPrices, medShelfLifeDays, medIsPrescription, medCount,
-                                currentRole
+                                currentRole, ref hasUnsavedChanges
                             );
                             Pause();
                             break;
@@ -181,7 +191,7 @@ namespace Pharmacy
                                 ref userCount, ref userNextId, UserCapacity,
                                 medsPath, medIds, medNames, medManufacturers, medFormIds,
                                 medQuantities, medPrices, medShelfLifeDays, medIsPrescription, ref medCount, ref medNextId, Capacity,
-                                currentRole
+                                currentRole, ref hasUnsavedChanges
                             );
                             Pause();
                             break;
@@ -191,7 +201,7 @@ namespace Pharmacy
                                 medIds, medNames, medManufacturers, medFormIds,
                                 medQuantities, medPrices, medShelfLifeDays, medIsPrescription,
                                 ref medCount, ref medNextId, Capacity,
-                                formIds, formNames, formActive, formCount, currentRole
+                                formIds, formNames, formActive, formCount, currentRole, ref hasUnsavedChanges
                             );
                             Pause();
                             break;
@@ -202,7 +212,7 @@ namespace Pharmacy
                                 medQuantities, medPrices, medShelfLifeDays, medIsPrescription,
                                 ref medCount, ref medNextId, Capacity,
                                 formIds, formNames, formActive, ref formCount, ref formNextId, FormCapacity,
-                                currentRole
+                                currentRole, ref hasUnsavedChanges
                             );
                             Pause();
                             break;
@@ -232,7 +242,7 @@ namespace Pharmacy
                                 medIds, medNames, medManufacturers, medFormIds,
                                 medQuantities, medPrices, medShelfLifeDays, medIsPrescription,
                                 medCount,
-                                formIds, formNames, formActive, formCount, currentRole
+                                formIds, formNames, formActive, formCount, currentRole, ref hasUnsavedChanges
                             );
                             Pause();
                             break;
@@ -242,7 +252,7 @@ namespace Pharmacy
                                 medIds, medNames, medManufacturers, medFormIds,
                                 medQuantities, medPrices, medShelfLifeDays, medIsPrescription,
                                 ref medCount,
-                                formIds, formNames, formCount, currentRole
+                                formIds, formNames, formCount, currentRole, ref hasUnsavedChanges
                             );
                             Pause();
                             break;
@@ -255,7 +265,7 @@ namespace Pharmacy
                         case "16":
                             ManageFormsMenuFlow(
                                 formIds, formNames, formActive, ref formCount, ref formNextId, FormCapacity,
-                                medFormIds, medCount, currentRole
+                                medFormIds, medCount, currentRole, ref hasUnsavedChanges
                             );
                             Pause();
                             break;
@@ -266,17 +276,33 @@ namespace Pharmacy
                             break;
 
                         case "18":
-                            ChangePasswordFlow(userLogins, userPasswordHashes, currentUserIndex, currentRole);
+                            ChangePasswordFlow(userLogins, userPasswordHashes, currentUserIndex, currentRole, ref hasUnsavedChanges);
                             Pause();
                             break;
 
                         case "99":
+                            PromptSaveIfNeeded(
+                                hasUnsavedChanges,
+                                formsPath, formIds, formNames, formActive, formCount,
+                                usersPath, userIds, userLogins, userPasswordHashes, userFullNames, userRoles, userActive, userCount,
+                                medsPath, medIds, medNames, medManufacturers, medFormIds,
+                                medQuantities, medPrices, medShelfLifeDays, medIsPrescription, medCount,
+                                ref hasUnsavedChanges
+                            );
                             running = false;
                             Console.WriteLine("Ви вийшли з облікового запису.");
                             Pause();
                             break;
 
                         case "0":
+                            PromptSaveIfNeeded(
+                                hasUnsavedChanges,
+                                formsPath, formIds, formNames, formActive, formCount,
+                                usersPath, userIds, userLogins, userPasswordHashes, userFullNames, userRoles, userActive, userCount,
+                                medsPath, medIds, medNames, medManufacturers, medFormIds,
+                                medQuantities, medPrices, medShelfLifeDays, medIsPrescription, medCount,
+                                ref hasUnsavedChanges
+                            );
                             running = false;
                             appRunning = false;
                             Console.WriteLine("Роботу завершено. До побачення!");
@@ -294,6 +320,35 @@ namespace Pharmacy
         static string PathTo(string name)
         {
             return Path.Combine(AppContext.BaseDirectory, name);
+        }
+
+        static void PromptSaveIfNeeded(
+            bool unsaved,
+            string formsPath, int[] formIds, string[] formNames, bool[] formActive, int formCount,
+            string usersPath, int[] userIds, string[] userLogins, int[] userPasswordHashes, string[] userFullNames,
+            string[] userRoles, bool[] userActive, int userCount,
+            string medsPath, int[] medIds, string[] medNames, string[] medManufacturers, int[] medFormIds,
+            int[] medQuantities, double[] medPrices, int[] medShelfLifeDays, bool[] medIsPrescription, int medCount,
+            ref bool hasUnsavedChanges)
+        {
+            if (!unsaved)
+            {
+                return;
+            }
+
+            Console.Write("У вас є незбережені зміни. Зберегти дані у файли перед виходом? (так/ні): ");
+            string answer = Normalize(Console.ReadLine()).ToLowerInvariant();
+            if (answer == "так")
+            {
+                SaveAllData(
+                    formsPath, formIds, formNames, formActive, formCount,
+                    usersPath, userIds, userLogins, userPasswordHashes, userFullNames,
+                    userRoles, userActive, userCount,
+                    medsPath, medIds, medNames, medManufacturers, medFormIds,
+                    medQuantities, medPrices, medShelfLifeDays, medIsPrescription, medCount,
+                    ref hasUnsavedChanges
+                );
+            }
         }
 
         static void SaveForms(string path, int[] ids, string[] names, bool[] active, int count)
@@ -708,7 +763,8 @@ namespace Pharmacy
             string usersPath, int[] userIds, string[] userLogins, int[] userPasswordHashes, string[] userFullNames,
             string[] userRoles, bool[] userActive, int userCount,
             string medsPath, int[] medIds, string[] medNames, string[] medManufacturers, int[] medFormIds,
-            int[] medQuantities, double[] medPrices, int[] medShelfLifeDays, bool[] medIsPrescription, int medCount)
+            int[] medQuantities, double[] medPrices, int[] medShelfLifeDays, bool[] medIsPrescription, int medCount,
+            ref bool hasUnsavedChanges)
         {
             try
             {
@@ -722,6 +778,7 @@ namespace Pharmacy
                     medQuantities, medPrices, medShelfLifeDays, medIsPrescription, medCount
                 );
 
+                hasUnsavedChanges = false;
                 Console.WriteLine("Збережено всі три сутності: довідник форм випуску, користувачів та лікарські засоби.");
             }
             catch (IOException ex)
@@ -735,11 +792,12 @@ namespace Pharmacy
             string usersPath, int[] userIds, string[] userLogins, int[] userPasswordHashes, string[] userFullNames,
             string[] userRoles, bool[] userActive, ref int userCount, ref int userNextId, int userCapacity,
             string medsPath, int[] medIds, string[] medNames, string[] medManufacturers, int[] medFormIds,
-            int[] medQuantities, double[] medPrices, int[] medShelfLifeDays, bool[] medIsPrescription, ref int medCount, ref int medNextId, int medCapacity)
+            int[] medQuantities, double[] medPrices, int[] medShelfLifeDays, bool[] medIsPrescription, ref int medCount, ref int medNextId, int medCapacity,
+            ref bool hasUnsavedChanges)
         {
             try
             {
-                // Спочатку довідник і користувачі, потім ліки — щоб коди форм випуску вже існували[cite: 21]
+                // Спочатку довідник і користувачі, потім ліки — щоб коди форм випуску вже існували
                 LoadForms(formsPath, formIds, formNames, formActive, ref formCount, ref formNextId, formCapacity);
                 LoadUsers(usersPath, userIds, userLogins, userPasswordHashes, userFullNames, userRoles, userActive, ref userCount, ref userNextId, userCapacity);
                 LoadMedicines(
@@ -747,6 +805,8 @@ namespace Pharmacy
                     medQuantities, medPrices, medShelfLifeDays, medIsPrescription, ref medCount, ref medNextId, medCapacity,
                     formIds, formCount
                 );
+
+                hasUnsavedChanges = false;
             }
             catch (IOException ex)
             {
@@ -760,7 +820,7 @@ namespace Pharmacy
             string[] userRoles, bool[] userActive, int userCount,
             string medsPath, int[] medIds, string[] medNames, string[] medManufacturers, int[] medFormIds,
             int[] medQuantities, double[] medPrices, int[] medShelfLifeDays, bool[] medIsPrescription, int medCount,
-            string currentRole)
+            string currentRole, ref bool hasUnsavedChanges)
         {
             if (!RequireAdmin(currentRole, "збереження даних у файл"))
             {
@@ -772,7 +832,8 @@ namespace Pharmacy
                 usersPath, userIds, userLogins, userPasswordHashes, userFullNames,
                 userRoles, userActive, userCount,
                 medsPath, medIds, medNames, medManufacturers, medFormIds,
-                medQuantities, medPrices, medShelfLifeDays, medIsPrescription, medCount
+                medQuantities, medPrices, medShelfLifeDays, medIsPrescription, medCount,
+                ref hasUnsavedChanges
             );
         }
 
@@ -782,7 +843,7 @@ namespace Pharmacy
             string[] userRoles, bool[] userActive, ref int userCount, ref int userNextId, int userCapacity,
             string medsPath, int[] medIds, string[] medNames, string[] medManufacturers, int[] medFormIds,
             int[] medQuantities, double[] medPrices, int[] medShelfLifeDays, bool[] medIsPrescription, ref int medCount, ref int medNextId, int medCapacity,
-            string currentRole)
+            string currentRole, ref bool hasUnsavedChanges)
         {
             if (!RequireAdmin(currentRole, "завантаження даних із файлу"))
             {
@@ -794,7 +855,8 @@ namespace Pharmacy
                 usersPath, userIds, userLogins, userPasswordHashes, userFullNames,
                 userRoles, userActive, ref userCount, ref userNextId, userCapacity,
                 medsPath, medIds, medNames, medManufacturers, medFormIds,
-                medQuantities, medPrices, medShelfLifeDays, medIsPrescription, ref medCount, ref medNextId, medCapacity
+                medQuantities, medPrices, medShelfLifeDays, medIsPrescription, ref medCount, ref medNextId, medCapacity,
+                ref hasUnsavedChanges
             );
         }
 
@@ -931,7 +993,8 @@ namespace Pharmacy
             bool[] userActive,
             ref int userCount,
             ref int userNextId,
-            int userCapacity)
+            int userCapacity,
+            ref bool hasUnsavedChanges)
         {
             Console.WriteLine("=== Реєстрація користувача ===");
             if (userCount >= userCapacity)
@@ -990,6 +1053,7 @@ namespace Pharmacy
 
             userCount++;
             userNextId++;
+            hasUnsavedChanges = true;
 
             Console.WriteLine($"Користувача {login} створено.");
             return true;
@@ -1027,7 +1091,8 @@ namespace Pharmacy
             string[] userLogins,
             int[] userPasswordHashes,
             int currentUserIndex,
-            string currentRole)
+            string currentRole,
+            ref bool hasUnsavedChanges)
         {
             if (!RequireAuthenticated(currentRole))
             {
@@ -1063,6 +1128,7 @@ namespace Pharmacy
             }
 
             userPasswordHashes[currentUserIndex] = PasswordHash(newPassword1);
+            hasUnsavedChanges = true;
             Console.WriteLine($"Пароль для користувача {userLogins[currentUserIndex]} успішно змінено.");
         }
 
@@ -1229,11 +1295,12 @@ namespace Pharmacy
             }
         }
 
-        static void ShowMenuForRole(string currentLogin, string currentRole)
+        static void ShowMenuForRole(string currentLogin, string currentRole, bool hasUnsavedChanges)
         {
             bool isAdmin = IsAdminRole(currentRole);
+            string unsavedMark = hasUnsavedChanges ? " [є незбережені зміни]" : string.Empty;
 
-            Console.WriteLine($"=== Аптека === ({currentLogin} | роль: {currentRole})");
+            Console.WriteLine($"=== Аптека === ({currentLogin} | роль: {currentRole}){unsavedMark}");
             Console.WriteLine("1  — довідка про тему та сутність");
 
             if (isAdmin)
@@ -1417,7 +1484,8 @@ namespace Pharmacy
             ref int formCount,
             ref int formNextId,
             int formCapacity,
-            string currentRole)
+            string currentRole,
+            ref bool hasUnsavedChanges)
         {
             if (!RequireAdmin(currentRole, "додавання форми випуску"))
             {
@@ -1443,6 +1511,7 @@ namespace Pharmacy
 
             formCount++;
             formNextId++;
+            hasUnsavedChanges = true;
 
             Console.WriteLine($"Додано форму випуску №{formIds[formCount - 1]} («{name}»). Позицій у довіднику: {formCount}.");
         }
@@ -1454,7 +1523,8 @@ namespace Pharmacy
             int formCount,
             int[] medFormIds,
             int medCount,
-            string currentRole)
+            string currentRole,
+            ref bool hasUnsavedChanges)
         {
             if (!RequireAdmin(currentRole, "зміна статусу форми випуску"))
             {
@@ -1487,6 +1557,7 @@ namespace Pharmacy
             }
 
             formActive[index] = !formActive[index];
+            hasUnsavedChanges = true;
             string newState = formActive[index] ? "АКТИВНА" : "ВИМКНЕНА";
             Console.WriteLine($"Позиція №{formIds[index]} («{formNames[index]}») тепер {newState}.");
 
@@ -1505,7 +1576,8 @@ namespace Pharmacy
             int formCapacity,
             int[] medFormIds,
             int medCount,
-            string currentRole)
+            string currentRole,
+            ref bool hasUnsavedChanges)
         {
             if (!RequireAdmin(currentRole, "керування довідником форм випуску"))
             {
@@ -1530,10 +1602,16 @@ namespace Pharmacy
                         PrintFormsTable(formIds, formNames, formActive, formCount, onlyActive: false);
                         break;
                     case "2":
-                        AddFormFlow(formIds, formNames, formActive, ref formCount, ref formNextId, formCapacity, currentRole);
+                        AddFormFlow(
+                            formIds, formNames, formActive, ref formCount, ref formNextId, formCapacity,
+                            currentRole, ref hasUnsavedChanges
+                        );
                         break;
                     case "3":
-                        ToggleFormActiveFlow(formIds, formNames, formActive, formCount, medFormIds, medCount, currentRole);
+                        ToggleFormActiveFlow(
+                            formIds, formNames, formActive, formCount, medFormIds, medCount,
+                            currentRole, ref hasUnsavedChanges
+                        );
                         break;
                     case "0":
                         return;
@@ -1831,7 +1909,8 @@ namespace Pharmacy
             string[] dirFormNames,
             bool[] dirFormActive,
             int dirFormCount,
-            string currentRole)
+            string currentRole,
+            ref bool hasUnsavedChanges)
         {
             if (!RequireAdmin(currentRole, "додавання лікарського засобу"))
             {
@@ -1869,6 +1948,7 @@ namespace Pharmacy
 
             count++;
             nextId++;
+            hasUnsavedChanges = true;
 
             Console.WriteLine($"Додано лікарський засіб №{ids[count - 1]}. Усього записів: {count}.");
         }
@@ -1953,7 +2033,8 @@ namespace Pharmacy
             ref int dirFormCount,
             ref int dirFormNextId,
             int dirFormCapacity,
-            string currentRole)
+            string currentRole,
+            ref bool hasUnsavedChanges)
         {
             if (!RequireAdmin(currentRole, "заповнення тестовими даними"))
             {
@@ -2009,6 +2090,11 @@ namespace Pharmacy
                 count++;
                 nextId++;
                 added++;
+            }
+
+            if (addedForms > 0 || added > 0)
+            {
+                hasUnsavedChanges = true;
             }
 
             Console.WriteLine($"Додано позицій у довідник: {addedForms}. Додано тестових записів: {added}. Усього записів: {count}.");
@@ -2250,7 +2336,8 @@ namespace Pharmacy
             int[] quantities, double[] prices, int[] shelfLifeDays, bool[] isPrescription,
             int count,
             int[] dirFormIds, string[] dirFormNames, bool[] dirFormActive, int dirFormCount,
-            string currentRole)
+            string currentRole,
+            ref bool hasUnsavedChanges)
         {
             if (!RequireAdmin(currentRole, "зміна лікарського засобу"))
             {
@@ -2288,6 +2375,7 @@ namespace Pharmacy
             shelfLifeDays[index] = ReadOptionalIntWithDefault("Термін придатності (днів)", shelfLifeDays[index], 0, 3650);
             isPrescription[index] = ReadOptionalBoolWithDefault("Чи за рецептом (так/ні)", isPrescription[index]);
 
+            hasUnsavedChanges = true;
             Console.WriteLine($"Запис №{ids[index]} оновлено.");
         }
 
@@ -2296,7 +2384,8 @@ namespace Pharmacy
             int[] quantities, double[] prices, int[] shelfLifeDays, bool[] isPrescription,
             ref int count,
             int[] dirFormIds, string[] dirFormNames, int dirFormCount,
-            string currentRole)
+            string currentRole,
+            ref bool hasUnsavedChanges)
         {
             if (!RequireAdmin(currentRole, "видалення лікарського засобу"))
             {
@@ -2340,6 +2429,7 @@ namespace Pharmacy
             }
 
             count--;
+            hasUnsavedChanges = true;
             Console.WriteLine($"Запис №{targetId} видалено. Залишилось записів: {count}.");
         }
 
@@ -2455,7 +2545,7 @@ namespace Pharmacy
             }
         }
 
-        static void AddItemFlow(double[] values, ref int count, int capacity, string currentRole)
+        static void AddItemFlow(double[] values, ref int count, int capacity, string currentRole, ref bool hasUnsavedChanges)
         {
             if (!RequireAdmin(currentRole, "додавання значення в масив"))
             {
@@ -2473,6 +2563,7 @@ namespace Pharmacy
 
             if (added)
             {
+                hasUnsavedChanges = true;
                 Console.WriteLine($"Додано позицію №{count}. Поточна кількість елементів: {count}.");
             }
         }
